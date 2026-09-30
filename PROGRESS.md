@@ -2,10 +2,51 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Current status (2026-09-30): Week 1, engine setup
+## Current status (2026-09-30): Week 1 done
 
-The phase-rs engine is built but has not played a game yet. The AI-vs-AI simulator binary is compiled; the
-card data it needs is still being generated.
+The engine works. Full AI-vs-AI Standard games run from the command line, and 7 of the 10 current Standard
+meta decks use only cards the engine supports. Next is the Python bridge (Week 2).
+
+## Week 1 results
+
+**First game.** `scripts/run_duel.sh --verbose --seed 42` plays Red Aggro vs Green Midrange to completion
+(Green wins on turn 16, ~5 s).
+
+**Throughput** (built-in AI vs itself, `red-vs-green`, 20 games, one game at a time, 12-thread laptop):
+
+| AI difficulty | Avg game time | Games / min | Avg turns | P0 / P1 wins |
+|---------------|---------------|-------------|-----------|--------------|
+| VeryEasy      | 2.5 s         | ~23         | 13.4      | 10 / 10      |
+| Medium        | 8.0 s         | ~7.4        | 12.6      | 8 / 12       |
+
+Nearly all of the time is the built-in AI searching, not the rules engine. Random or lightweight agents should
+be much faster, and games can run in parallel across cores.
+
+**Card coverage** (engine's `coverage-summary.json`, MTGJSON data as of 2026-09-30):
+
+| Pool     | Cards  | Supported | Coverage |
+|----------|--------|-----------|----------|
+| Standard | 5,429  | 5,298     | 97.6%    |
+| All      | 35,864 | 32,081    | 89.5%    |
+
+The Standard pool is now 5,429 cards, up from the 4,887 in the proposal. The count moved with new sets.
+
+**Standard meta decks** (MTGGoldfish feed bundled with phase-rs, `client/public/feeds/mtggoldfish-standard.json`):
+
+| Deck                | Main-deck cards supported |
+|---------------------|---------------------------|
+| Izzet Spellementals | all                       |
+| Mono-Green Landfall | all                       |
+| Dimir Midrange      | all                       |
+| Boros Dragons       | all                       |
+| Dimir Excruciator   | all                       |
+| Azorius Control     | all                       |
+| Mardu Discard       | all                       |
+| Jund Sacrifice      | missing Rottenmouth Viper |
+| 4c Control          | missing Unholy Annex // Ritual Chamber |
+| Boros Dwarves       | missing Dain's Company, Kili the Resourceful, Mjolnir, Hammer of Thor |
+
+The 7 fully supported decks cover the "6-8 real Standard decks" in the Week 3 plan.
 
 ## Done
 
@@ -46,22 +87,21 @@ card data it needs is still being generated.
 ### Problems hit
 - Running the card-data build at the same time as the simulator build crashed with
   `STATUS_DLL_INIT_FAILED` (Windows ran out of resources). A second attempt was stopped for low system
-  memory (~16 GB machine). The current run limits cargo to 4 parallel jobs (`CARGO_BUILD_JOBS=4`) and
-  reuses the downloaded MTGJSON files (`MTGJSON_SKIP_REFRESH=1`).
+  memory (~16 GB machine). What worked: build one thing at a time and limit cargo to 4 parallel jobs
+  (`CARGO_BUILD_JOBS=4`); `MTGJSON_SKIP_REFRESH=1` reuses the downloaded MTGJSON files. Card-data generation
+  finished and wrote ~35,810 cards to `engine/phase/client/public/card-data.json`.
+- `ai-duel.exe` crashed on the first game with "thread 'main' has overflowed its stack". The engine assumes a
+  16 MB stack (upstream sets `RUST_MIN_STACK` for spawned threads), but Windows gives the main thread 1 MB.
+  Fixed without rebuilding by raising the stack reserve in the exe to 64 MB with MSVC's `editbin /STACK`;
+  `scripts/build_engine.sh` now does this after every build. **The PyO3 bindings will hit the same problem:**
+  run engine calls on a worker thread with a large stack (`std::thread::Builder::stack_size`) rather than on
+  Python's main thread.
+- `gen-card-data.sh` also rewrites two tracked engine files (`crates/engine/data/known-tokens.toml`,
+  `crates/engine/data/mtgjson-vintage`) from the newest MTGJSON. That leaves the submodule modified and
+  makes cargo rebuild the engine (~40 min). `scripts/build_engine.sh` now restores the pinned versions after
+  generating card data.
 
 ## Next steps
-
-### Finish Week 1
-1. Let card-data generation finish:
-   `CARGO_BUILD_JOBS=4 MTGJSON_SKIP_REFRESH=1 engine/phase/scripts/gen-card-data.sh` (run from
-   `engine/phase`). It should write `card-data.json`, `decks.json` and `coverage-data.json` to
-   `engine/phase/client/public/`.
-2. Smoke test: `scripts/run_duel.sh --list-matchups`, then `scripts/run_duel.sh --verbose --seed 42`.
-3. Measure throughput: `scripts/run_duel.sh --batch 100 --seed 1` and record games per minute at each
-   difficulty.
-4. Standard coverage: use `coverage-data.json` plus MTGJSON legality to count how many of the Standard-legal
-   cards the engine fully supports, and list which meta decks in `decks.json` are 100% supported.
-5. Write the results in this file and commit.
 
 ### Week 2: Python bridge
 - Add a `bindings/` Rust crate using PyO3/maturin that depends on the `engine` and `phase-ai` crates by path.
