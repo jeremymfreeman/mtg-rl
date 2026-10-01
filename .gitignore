@@ -21,3 +21,6 @@ results/raw/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Per-machine script overrides
+scripts/local.env

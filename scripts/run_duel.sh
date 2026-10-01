@@ -10,7 +10,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENGINE="$ROOT/engine/phase"
-BIN="$ENGINE/target/ai/server-release/ai-duel"
+[ -f "$ROOT/scripts/local.env" ] && . "$ROOT/scripts/local.env"
+BIN="${MTGRL_TARGET_DIR:-$ENGINE/target/ai}/server-release/ai-duel"
 [ -x "$BIN" ] || BIN="$BIN.exe"
 
 if [ ! -x "$BIN" ]; then
