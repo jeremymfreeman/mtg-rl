@@ -60,6 +60,16 @@ scripts/run_duel.sh --batch 20 --seed 42            # 20 games, summary only
 scripts/run_duel.sh --batch 20 --difficulty Hard    # VeryEasy | Easy | Medium | Hard | VeryHard
 ```
 
+## Browser interface
+
+phase-rs ships a full web UI (card art, battlefield, play against its AI). One-time setup, then launch:
+
+```bash
+npm i -g pnpm@9.15.9
+scripts/setup_ui.sh     # card art data, client deps, WASM build (~20 min first time)
+scripts/run_ui.sh       # serves http://localhost:5173 and opens it
+```
+
 ## Playing from Python
 
 ```python
