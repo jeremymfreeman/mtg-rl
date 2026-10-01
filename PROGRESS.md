@@ -45,12 +45,13 @@ up from scratch on a second Windows machine (see "Second machine setup").
 
 ## Second machine setup (2026-10-01)
 
-The repo was cloned into OneDrive on a second machine (16 threads, 31 GB RAM) that had no Rust, jq or MSVC.
+On a second machine (16 threads, 31 GB RAM) the repo was first in OneDrive, and the machine had no Rust, jq or MSVC.
 - Installed rustup and jq via winget, plus the MSVC x64 tools and the Windows 11 SDK into the existing
   VS 2022 Community. The pinned nightly is installed.
-- Cargo output goes outside OneDrive: `scripts/build_engine.sh` and `scripts/run_duel.sh` read
-  `MTGRL_TARGET_DIR` from the gitignored `scripts/local.env` (here `C:/Users/minim/mtg-rl-target`, ~10 GB).
-  The Python venv is also outside OneDrive (`C:/Users/minim/.venvs/mtg-rl`, Python 3.14).
+- Moved the repo out of OneDrive to `B:/Repos/mtg-rl` (C: had ~23 GB free; B: has ~750 GB). GitHub is the only
+  sync. Build output is back in the default `engine/phase/target/` and the venv is `.venv/` (Python 3.14),
+  both gitignored. `scripts/build_engine.sh` and `scripts/run_duel.sh` still accept `MTGRL_TARGET_DIR` from a
+  gitignored `scripts/local.env` for machines where the repo has to sit in a synced folder.
 - The full build took ~15 minutes of compiling here (vs ~41), plus the MTGJSON download. `run_duel.sh --verbose --seed 42`
   reproduces the Week 1 game (Green wins on turn 16). A VeryEasy game averages ~1.1 s.
 - Standard coverage with the 2026-10-01 MTGJSON is unchanged: 5,298 / 5,429 (97.6%).

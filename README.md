@@ -33,8 +33,8 @@ scripts/build_engine.sh          # downloads MTGJSON, generates card data, build
 
 rustup installs the nightly toolchain pinned in `engine/phase/rust-toolchain.toml` automatically.
 
-Cargo output is ~10 GB. If the repo is in a synced folder (OneDrive, Dropbox), put it elsewhere by creating
-the gitignored `scripts/local.env`:
+Cargo output is ~10 GB, so keep the repo on a drive with room and out of synced folders (OneDrive, Dropbox).
+If it has to live in one, point the build output elsewhere with a gitignored `scripts/local.env`:
 
 ```bash
 MTGRL_TARGET_DIR="/c/Users/<you>/mtg-rl-target"
@@ -43,9 +43,9 @@ MTGRL_TARGET_DIR="/c/Users/<you>/mtg-rl-target"
 ### Python bindings
 
 ```bash
-python -m venv .venv && source .venv/Scripts/activate      # or a venv outside synced folders
+python -m venv .venv && source .venv/Scripts/activate
 pip install -r requirements.txt
-cd bindings && CARGO_TARGET_DIR=<same as MTGRL_TARGET_DIR, if set> maturin develop --profile server-release && cd ..
+cd bindings && maturin develop --profile server-release && cd ..
 pytest tests
 ```
 
