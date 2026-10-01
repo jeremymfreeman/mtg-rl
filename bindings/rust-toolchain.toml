@@ -1,0 +1,3 @@
+# Same nightly as engine/phase/rust-toolchain.toml (the engine crates need it).
+[toolchain]
+channel = "nightly-2026-04-19"

@@ -1,0 +1,345 @@
+//! Python bindings for the phase-rs rules engine.
+//!
+//! The surface is deliberately small: build a two-player game, list the legal actions for whoever has to
+//! decide, apply one, let the built-in AI play a seat, copy the game (for search), and read a
+//! hidden-information view of the state for one player. Actions and observations cross the boundary as
+//! JSON (the engine's own serde shapes); the Python side turns them into features.
+//!
+//! Every engine call runs on a short-lived worker thread with a 64 MB stack. The engine assumes a deep
+//! stack (upstream sets 16 MB) and Python's main thread on Windows only has 1 MB.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use engine::ai_support::legal_actions;
+use engine::database::CardDatabase;
+use engine::game::deck_loading::{
+    load_and_hydrate_decks, resolve_deck_list, DeckList, DeckPayload, PlayerDeckList,
+};
+use engine::game::engine::{apply_interaction, start_game};
+use engine::game::turn_control::authorized_submitter_for_player;
+use engine::game::visibility::filter_state_for_viewer;
+use engine::types::actions::GameAction;
+use engine::types::game_state::{GameState, WaitingFor};
+use engine::types::player::PlayerId;
+use phase_ai::auto_play::{run_ai_actions_bounded, AiActionsStop};
+use phase_ai::config::{
+    create_config_for_players, AiConfig, AiDifficulty, Platform, ACCEPTED_DIFFICULTY_LABELS,
+};
+use phase_ai::duel_suite::all_matchups;
+use phase_ai::duel_suite::run::resolve_matchup;
+use phase_ai::session::AiSession;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
+use pyo3::prelude::*;
+use rand::rngs::StdRng;
+use rand::SeedableRng;
+
+const ENGINE_STACK_BYTES: usize = 64 * 1024 * 1024;
+
+/// Run `f` on a worker thread with a big stack and wait for it. Panics become Python RuntimeErrors.
+fn big_stack<T: Send>(f: impl FnOnce() -> T + Send) -> PyResult<T> {
+    std::thread::scope(|scope| {
+        let handle = std::thread::Builder::new()
+            .stack_size(ENGINE_STACK_BYTES)
+            .spawn_scoped(scope, f)
+            .map_err(|e| PyRuntimeError::new_err(format!("could not spawn engine thread: {e}")))?;
+        handle.join().map_err(|panic| {
+            let msg = panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_else(|| "unknown panic".to_string());
+            PyRuntimeError::new_err(format!("engine panicked: {msg}"))
+        })
+    })
+}
+
+fn parse_difficulty(label: &str) -> PyResult<AiDifficulty> {
+    let label = label.trim();
+    if ACCEPTED_DIFFICULTY_LABELS
+        .iter()
+        .any(|accepted| accepted.eq_ignore_ascii_case(label))
+    {
+        Ok(AiDifficulty::from_label(label))
+    } else {
+        Err(PyValueError::new_err(format!(
+            "difficulty must be one of {}, got '{label}'",
+            ACCEPTED_DIFFICULTY_LABELS.join(", ")
+        )))
+    }
+}
+
+fn to_json<T: serde::Serialize>(value: &T) -> PyResult<String> {
+    serde_json::to_string(value).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+}
+
+/// The card database (`card-data.json`). Loading takes a few seconds; share one across games.
+#[pyclass(frozen)]
+struct CardDb {
+    db: Arc<CardDatabase>,
+}
+
+#[pymethods]
+impl CardDb {
+    /// `path` is either `card-data.json` itself or the directory holding it (engine/phase/client/public).
+    #[new]
+    fn new(path: PathBuf) -> PyResult<Self> {
+        let file = if path.is_dir() { path.join("card-data.json") } else { path };
+        let db = big_stack(|| CardDatabase::from_export(&file).map_err(|e| e.to_string()))?
+            .map_err(|e| PyValueError::new_err(format!("failed to load card database: {e}")))?;
+        Ok(Self { db: Arc::new(db) })
+    }
+
+    /// Whether the engine knows a card with this exact name.
+    fn has_card(&self, name: &str) -> bool {
+        self.db.get_face_by_name(name).is_some()
+    }
+}
+
+/// Registered deck matchups from phase-rs's duel suite, as (id, p0 label, p1 label).
+#[pyfunction]
+fn matchups() -> Vec<(String, String, String)> {
+    all_matchups()
+        .iter()
+        .map(|m| (m.id.to_string(), m.p0_label.to_string(), m.p1_label.to_string()))
+        .collect()
+}
+
+/// One two-player game. Players are seats 0 and 1.
+#[pyclass]
+struct Game {
+    state: GameState,
+    session: Arc<AiSession>,
+    ai_rng: StdRng,
+    seed: u64,
+    ai_configs: BTreeMap<AiDifficulty, AiConfig>,
+    /// Legal actions for the current decision, filled by `legal_actions` and cleared by any change.
+    cached_actions: Option<Vec<GameAction>>,
+}
+
+impl Game {
+    fn start(db: &CardDatabase, payload: &DeckPayload, seed: u64) -> PyResult<Self> {
+        let (state, session) = big_stack(|| {
+            let mut state = GameState::new_two_player(seed);
+            load_and_hydrate_decks(&mut state, payload, Some(db));
+            start_game(&mut state);
+            let session = AiSession::arc_from_game(&state);
+            (state, session)
+        })?;
+        Ok(Self {
+            state,
+            session,
+            ai_rng: StdRng::seed_from_u64(seed),
+            seed,
+            ai_configs: BTreeMap::new(),
+            cached_actions: None,
+        })
+    }
+
+    /// (decision owner, player who submits for them) for the pending decision, if anyone must act.
+    fn decision(&self) -> Option<(PlayerId, PlayerId)> {
+        let owner = *self.state.waiting_for.acting_players().first()?;
+        Some((owner, authorized_submitter_for_player(&self.state, owner)))
+    }
+
+    fn ai_config(&mut self, difficulty: AiDifficulty) -> AiConfig {
+        let seed = self.seed;
+        self.ai_configs
+            .entry(difficulty)
+            .or_insert_with(|| {
+                // Measurement mode bounds search by node count, not wall clock, so runs are reproducible.
+                create_config_for_players(difficulty, Platform::Native, 2).into_measurement(seed)
+            })
+            .clone()
+    }
+
+    fn apply_action(&mut self, action: GameAction) -> PyResult<()> {
+        let (owner, actor) = self
+            .decision()
+            .ok_or_else(|| PyRuntimeError::new_err("no player has a pending decision"))?;
+        let state = &mut self.state;
+        big_stack(|| apply_interaction(state, actor, owner, action).map(|_| ()))?
+            .map_err(|e| PyValueError::new_err(format!("illegal action: {e}")))?;
+        self.cached_actions = None;
+        Ok(())
+    }
+}
+
+#[pymethods]
+impl Game {
+    /// A game between two of phase-rs's registered test decks (see `matchups()`).
+    #[staticmethod]
+    #[pyo3(signature = (db, matchup = "red-vs-green", seed = 0))]
+    fn from_matchup(db: &CardDb, matchup: &str, seed: u64) -> PyResult<Self> {
+        let spec = all_matchups()
+            .iter()
+            .find(|m| m.id == matchup)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown matchup '{matchup}'")))?;
+        let (payload, _, _) = resolve_matchup(&db.db, spec).map_err(PyValueError::new_err)?;
+        Self::start(&db.db, &payload, seed)
+    }
+
+    /// A game between two main decks given as lists of card names (one entry per copy).
+    /// Names the engine doesn't know are dropped; check with `CardDb.has_card` first.
+    #[staticmethod]
+    #[pyo3(signature = (db, deck0, deck1, seed = 0))]
+    fn from_decklists(db: &CardDb, deck0: Vec<String>, deck1: Vec<String>, seed: u64) -> PyResult<Self> {
+        let list = DeckList {
+            player: PlayerDeckList { main_deck: deck0, ..Default::default() },
+            opponent: PlayerDeckList { main_deck: deck1, ..Default::default() },
+            ..Default::default()
+        };
+        let payload = resolve_deck_list(&db.db, &list);
+        Self::start(&db.db, &payload, seed)
+    }
+
+    /// Seat that must submit the next decision, or None once the game is over.
+    fn acting_player(&self) -> Option<u8> {
+        self.decision().map(|(_, actor)| actor.0)
+    }
+
+    /// Kind of decision pending, e.g. "Priority", "MulliganDecision", "TargetSelection", "GameOver".
+    fn waiting_for(&self) -> &'static str {
+        self.state.waiting_for.variant_name()
+    }
+
+    fn is_terminal(&self) -> bool {
+        matches!(self.state.waiting_for, WaitingFor::GameOver { .. })
+    }
+
+    /// Winning seat, or None if the game isn't over or was a draw.
+    fn winner(&self) -> Option<u8> {
+        match &self.state.waiting_for {
+            WaitingFor::GameOver { winner } => winner.map(|p| p.0),
+            _ => None,
+        }
+    }
+
+    fn turn(&self) -> u32 {
+        self.state.turn_number
+    }
+
+    /// Legal actions for the pending decision, as JSON strings in the engine's `GameAction` format.
+    /// Mana-tapping actions are not listed; the engine pays costs automatically.
+    fn legal_actions(&mut self) -> PyResult<Vec<String>> {
+        if self.cached_actions.is_none() {
+            let state = &self.state;
+            let mut actions = big_stack(|| legal_actions(state))?;
+            // Simultaneous decisions (mulligans) list each pending player's identical options; keep one.
+            let mut seen = Vec::with_capacity(actions.len());
+            actions.retain(|a| if seen.contains(a) { false } else { seen.push(a.clone()); true });
+            self.cached_actions = Some(actions);
+        }
+        self.cached_actions.as_ref().unwrap().iter().map(to_json).collect()
+    }
+
+    fn num_legal_actions(&mut self) -> PyResult<usize> {
+        if self.cached_actions.is_none() {
+            self.legal_actions()?;
+        }
+        Ok(self.cached_actions.as_ref().map_or(0, Vec::len))
+    }
+
+    /// Apply the i-th action from `legal_actions()` for the acting player.
+    fn apply(&mut self, index: usize) -> PyResult<()> {
+        if self.cached_actions.is_none() {
+            self.legal_actions()?;
+        }
+        let actions = self.cached_actions.as_ref().unwrap();
+        let action = actions.get(index).cloned().ok_or_else(|| {
+            PyValueError::new_err(format!("action index {index} out of range ({} legal)", actions.len()))
+        })?;
+        self.apply_action(action)
+    }
+
+    /// Apply an action given as JSON (the `GameAction` format).
+    fn apply_json(&mut self, action: &str) -> PyResult<()> {
+        let action: GameAction =
+            serde_json::from_str(action).map_err(|e| PyValueError::new_err(format!("bad action JSON: {e}")))?;
+        self.apply_action(action)
+    }
+
+    /// Let phase-rs's AI make decisions for `seats` until someone else must act or the game ends.
+    /// Returns the actions it took (JSON). `max_actions` guards against stalls.
+    #[pyo3(signature = (seats, difficulty = "Medium", max_actions = 1000))]
+    fn run_ai(&mut self, seats: Vec<u8>, difficulty: &str, max_actions: usize) -> PyResult<Vec<String>> {
+        let difficulty = parse_difficulty(difficulty)?;
+        let config = self.ai_config(difficulty);
+        let ai_players: HashSet<PlayerId> = seats.iter().map(|&s| PlayerId(s)).collect();
+        let ai_configs: HashMap<PlayerId, AiConfig> =
+            ai_players.iter().map(|&p| (p, config.clone())).collect();
+        let (state, rng, session) = (&mut self.state, &mut self.ai_rng, &self.session);
+        let (taken, stop) = big_stack(move || {
+            let mut taken = Vec::new();
+            loop {
+                let remaining = max_actions - taken.len();
+                if remaining == 0 {
+                    return (taken, None);
+                }
+                let run = run_ai_actions_bounded(state, &ai_players, &ai_configs, rng, session, remaining);
+                taken.extend(run.results.into_iter().map(|r| r.action));
+                match run.stop {
+                    AiActionsStop::NoEligibleAiActor => return (taken, None),
+                    AiActionsStop::ActionBudgetReached { .. } | AiActionsStop::ActionSafetyCapReached { .. } => {}
+                    other => return (taken, Some(format!("{other:?}"))),
+                }
+            }
+        })?;
+        self.cached_actions = None;
+        if let Some(reason) = stop {
+            return Err(PyRuntimeError::new_err(format!("AI stopped: {reason}")));
+        }
+        taken.iter().map(to_json).collect()
+    }
+
+    /// The built-in AI's choice for the pending decision (JSON), without applying it.
+    #[pyo3(signature = (difficulty = "Medium"))]
+    fn ai_suggest(&mut self, difficulty: &str) -> PyResult<Option<String>> {
+        let difficulty = parse_difficulty(difficulty)?;
+        let config = self.ai_config(difficulty);
+        let Some((owner, _)) = self.decision() else { return Ok(None) };
+        let (state, rng, session) = (&self.state, &mut self.ai_rng, &self.session);
+        let action = big_stack(move || {
+            phase_ai::search::choose_action_with_session(state, owner, &config, rng, session)
+        })?;
+        action.as_ref().map(to_json).transpose()
+    }
+
+    /// Independent copy of the game (for search / rollouts). The copy has the full hidden state.
+    fn copy(&self) -> Self {
+        Self {
+            state: self.state.clone(),
+            session: self.session.clone(),
+            ai_rng: self.ai_rng.clone(),
+            seed: self.seed,
+            ai_configs: self.ai_configs.clone(),
+            cached_actions: self.cached_actions.clone(),
+        }
+    }
+
+    /// Reseed the AI's random choices (e.g. for different rollouts from the same copy).
+    fn reseed_ai(&mut self, seed: u64) {
+        self.ai_rng = StdRng::seed_from_u64(seed);
+    }
+
+    /// What `player` can see (opponent's hand and both libraries hidden), as JSON.
+    fn observation_json(&self, player: u8) -> PyResult<String> {
+        let state = &self.state;
+        let view = big_stack(|| filter_state_for_viewer(state, PlayerId(player)))?;
+        to_json(&view)
+    }
+
+    /// Full game state including hidden information, as JSON. For debugging, not for agents.
+    fn state_json(&self) -> PyResult<String> {
+        to_json(&self.state)
+    }
+}
+
+#[pymodule]
+fn mtgrl_engine(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<CardDb>()?;
+    m.add_class::<Game>()?;
+    m.add_function(wrap_pyfunction!(matchups, m)?)?;
+    Ok(())
+}

@@ -1,0 +1,37 @@
+[package]
+name = "mtgrl-engine"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Python bindings (PyO3) for the phase-rs MTG rules engine and its built-in AI."
+
+[lib]
+name = "mtgrl_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+engine = { path = "../engine/phase/crates/engine", package = "phase-engine" }
+phase-ai = { path = "../engine/phase/crates/phase-ai" }
+pyo3 = { version = "0.27", features = ["extension-module", "abi3-py311"] }
+rand = "0.9"
+serde = "1"
+serde_json = "1"
+
+# Standalone workspace: the engine's own workspace (engine/phase) is a pinned submodule we don't edit.
+[workspace]
+
+# Same settings as the engine workspace's `server-release` (native speed: opt 2, thin LTO, unwind),
+# so builds sharing a target dir with ai-duel can reuse the compiled engine crates.
+[profile.release]
+opt-level = 'z'
+lto = true
+codegen-units = 1
+strip = true
+panic = 'abort'
+
+[profile.server-release]
+inherits = "release"
+opt-level = 2
+lto = "thin"
+codegen-units = 16
+panic = 'unwind'

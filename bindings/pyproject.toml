@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "mtgrl-engine"
+version = "0.1.0"
+requires-python = ">=3.11"
+description = "Python bindings for the phase-rs MTG rules engine"
+
+[tool.maturin]
+module-name = "mtgrl_engine"
+profile = "server-release"

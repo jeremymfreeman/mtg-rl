@@ -1,0 +1,8 @@
+# Python 3.11+ (the engine bindings are built abi3-py311, so any newer CPython works too).
+gymnasium>=1.0
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+pytest>=8.0
+maturin>=1.7,<2
+torch>=2.9
