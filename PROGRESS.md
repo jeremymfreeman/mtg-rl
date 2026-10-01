@@ -2,10 +2,58 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Current status (2026-09-30): Week 1 done
+## Current status (2026-10-01): Week 2 Python bridge working
 
-The engine works. Full AI-vs-AI Standard games run from the command line, and 7 of the 10 current Standard
-meta decks use only cards the engine supports. Next is the Python bridge (Week 2).
+The Python bridge exists and works. `mtgrl_engine` (PyO3) exposes the engine. On top of it are the `mtgrl`
+helpers, random and engine-AI agents, and a Gymnasium env. Random vs random, random vs the phase-rs AI, and
+real Standard meta decks all play to completion from Python (9 pytest tests pass). The project was also set
+up from scratch on a second Windows machine (see "Second machine setup").
+
+## Week 2 results
+
+**Python API** (`bindings/src/lib.rs`): `CardDb(path)`, `matchups()`, `Game.from_matchup` /
+`Game.from_decklists`, `acting_player`, `waiting_for`, `legal_actions` (engine `GameAction` JSON),
+`apply(index)` / `apply_json`, `run_ai(seats, difficulty)`, `ai_suggest`, `copy`, `reseed_ai`,
+`observation_json(player)` (opponent's hand and both libraries hidden; verified), `state_json`,
+`is_terminal`, `winner`, `turn`.
+
+**Throughput through Python** (red-vs-green, one process, 16-thread desktop):
+
+| P0 vs P1                       | Games / min | Avg turns | P0 / P1 wins |
+|--------------------------------|-------------|-----------|--------------|
+| random vs random (20 games)    | ~91         | 17.8      | 5 / 15       |
+| random vs VeryEasy (20)        | ~77         | 12.7      | 0 / 20       |
+| random vs Medium (20)          | ~49         | 11.1      | 0 / 20       |
+| VeryEasy vs VeryEasy (10)      | ~45         | 13.6      | 7 / 3        |
+| VeryEasy vs Medium, Mono-Green vs Dimir (6) | ~12.5 | 13.7 | 0 / 6     |
+
+`MtgEnv` is slower (~1.3 s per random-vs-random episode) because each step serializes and parses the full
+~125 KB observation JSON. That's fine for now; a compact feature encoder in Rust is the fix when it matters.
+
+**Findings**
+- The engine's flat legal-action list sometimes includes an action that `apply` rejects. Seen with an
+  `ActivateAbility` whose sacrifice cost had nothing eligible to sacrifice: 7 of 9,476 random actions in
+  Izzet vs Azorius. The state is unchanged on rejection, so the agents and the env mask the index and
+  choose again (`info["rejected"]` in the env).
+- During simultaneous decisions (both players' mulligans) the engine lists each pending player's
+  identical options. The bindings remove the duplicates.
+- `CardDb.has_card` is true for cards the engine loads but doesn't implement. Deck support checks use
+  `coverage-data.json` instead (`mtgrl.engine.deck_gaps`); cards absent from that report count as unsupported.
+  That reproduces the Week 1 table (7 of 10 meta decks fully supported).
+- Engine calls run on a worker thread with a 64 MB stack (see the Week 1 stack overflow). Spawning a thread
+  per call is cheap next to engine work; a persistent worker is an option if it shows up in profiles.
+
+## Second machine setup (2026-10-01)
+
+The repo was cloned into OneDrive on a second machine (16 threads, 31 GB RAM) that had no Rust, jq or MSVC.
+- Installed rustup and jq via winget, plus the MSVC x64 tools and the Windows 11 SDK into the existing
+  VS 2022 Community. The pinned nightly is installed.
+- Cargo output goes outside OneDrive: `scripts/build_engine.sh` and `scripts/run_duel.sh` read
+  `MTGRL_TARGET_DIR` from the gitignored `scripts/local.env` (here `C:/Users/minim/mtg-rl-target`, ~10 GB).
+  The Python venv is also outside OneDrive (`C:/Users/minim/.venvs/mtg-rl`, Python 3.14).
+- The full build took ~15 minutes of compiling here (vs ~41), plus the MTGJSON download. `run_duel.sh --verbose --seed 42`
+  reproduces the Week 1 game (Green wins on turn 16). A VeryEasy game averages ~1.1 s.
+- Standard coverage with the 2026-10-01 MTGJSON is unchanged: 5,298 / 5,429 (97.6%).
 
 ## Week 1 results
 
@@ -49,6 +97,13 @@ The Standard pool is now 5,429 cards, up from the 4,887 in the proposal. The cou
 The 7 fully supported decks cover the "6-8 real Standard decks" in the Week 3 plan.
 
 ## Done
+
+### Week 2: Python bridge
+- `bindings/`: standalone cargo workspace (own `Cargo.lock` seeded from the engine's, same pinned nightly,
+  same `server-release` profile), built with maturin as an abi3-py311 wheel.
+- `mtgrl/engine.py` (db loading, matchups, MTGGoldfish feed decks, support check), `mtgrl/agents.py`
+  (`RandomAgent`, `EngineAgent`, `play_game`), `mtgrl/env.py` (`MtgEnv`, action mask, opponent policy).
+- `scripts/play_games.py`, `tests/test_engine.py`, `requirements.txt`.
 
 ### Environment (Windows 11)
 - Installed rustup; the nightly toolchain pinned by phase-rs (`nightly-2026-04-19`) is installed.
@@ -103,14 +158,15 @@ The 7 fully supported decks cover the "6-8 real Standard decks" in the Week 3 pl
 
 ## Next steps
 
-### Week 2: Python bridge
-- Add a `bindings/` Rust crate using PyO3/maturin that depends on the `engine` and `phase-ai` crates by path.
-  Keep the API small: `new_game(deck_a, deck_b, seed)`, `legal_actions()`, `apply(action)`,
-  `clone()`, `observation(player)`, `is_terminal()`/`winner()`.
-- Wrap it as a Gymnasium environment in `mtgrl/` with an action mask over the legal moves.
-- Get random-agent vs. random-agent games running end to end, then random vs. phase-rs AI.
-- Set up a Python 3.11 venv and `requirements.txt` (torch, gymnasium, numpy, pandas, matplotlib, pytest,
-  maturin).
+### Week 3: Standard decks + baselines
+- Run the 7 fully supported meta decks against each other with the engine AI (VeryEasy..Hard) through
+  `scripts/play_games.py`; record the matchup table and per-difficulty strength of the benchmark opponents.
+- Parallel game runner (multiprocessing, one `CardDb` per worker) for large evaluation batches.
+- Flat Monte Carlo baseline using `Game.copy()` + random or VeryEasy rollouts. Note that `copy()` holds full
+  hidden state; determinization (sampling opponent hand/library from what seat 0 can see) is the next step.
+- Replace the placeholder 20-number feature vector in `mtgrl/env.py` with a real board/card encoding.
+- Install torch (`pip install -r requirements.txt`) once a model is needed; it was left out for now
+  (disk is tight on the second machine).
 
 ### Housekeeping
 - The commits so far use `jeremymatthew.freeman@calbaptist.edu`. Add that email to the GitHub account or set a

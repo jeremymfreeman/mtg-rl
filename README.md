@@ -12,10 +12,13 @@ search. The agents are evaluated on win rate and on how well calibrated their wi
 
 ```
 engine/phase/     phase-rs rules engine (git submodule, pinned commit)
-scripts/          build + run helpers for the engine
+bindings/         PyO3 crate exposing the engine to Python as `mtgrl_engine`
+mtgrl/            Python package: engine helpers, baseline agents, Gymnasium env
+scripts/          build + run helpers (engine build, CLI duels, Python game runner)
+tests/            pytest smoke tests for the bindings and env
 ```
 
-Planned: `mtgrl/` (Python env + agents), `bindings/` (PyO3 crate exposing the engine), `experiments/`.
+Planned: `experiments/`.
 
 ## Setup (Windows)
 
@@ -30,6 +33,24 @@ scripts/build_engine.sh          # downloads MTGJSON, generates card data, build
 
 rustup installs the nightly toolchain pinned in `engine/phase/rust-toolchain.toml` automatically.
 
+Cargo output is ~10 GB. If the repo is in a synced folder (OneDrive, Dropbox), put it elsewhere by creating
+the gitignored `scripts/local.env`:
+
+```bash
+MTGRL_TARGET_DIR="/c/Users/<you>/mtg-rl-target"
+```
+
+### Python bindings
+
+```bash
+python -m venv .venv && source .venv/Scripts/activate      # or a venv outside synced folders
+pip install -r requirements.txt
+cd bindings && CARGO_TARGET_DIR=<same as MTGRL_TARGET_DIR, if set> maturin develop --profile server-release && cd ..
+pytest tests
+```
+
+The bindings are built `abi3-py311`, so one build works on any CPython 3.11+.
+
 ## Running games from the command line
 
 ```bash
@@ -37,6 +58,25 @@ scripts/run_duel.sh --list-matchups                 # registered deck matchups
 scripts/run_duel.sh --verbose --seed 42             # one AI-vs-AI game with the full action log
 scripts/run_duel.sh --batch 20 --seed 42            # 20 games, summary only
 scripts/run_duel.sh --batch 20 --difficulty Hard    # VeryEasy | Easy | Medium | Hard | VeryHard
+```
+
+## Playing from Python
+
+```python
+from mtgrl.engine import new_game, meta_decks
+from mtgrl.agents import RandomAgent, EngineAgent, play_game
+
+game = new_game("red-vs-green", seed=1)            # or new_game(deck_a_names, deck_b_names, seed=1)
+game.acting_player(), game.waiting_for(), game.legal_actions()   # actions are engine GameAction JSON
+game.apply(0); game.copy(); game.observation_json(0)              # observation hides opponent's hand/library
+play_game(game, {0: RandomAgent(0), 1: EngineAgent("Medium")})
+```
+
+`mtgrl.env.MtgEnv(opponent="random" | "VeryEasy" ... "VeryHard")` is a Gymnasium env with an action mask.
+
+```bash
+python scripts/play_games.py --games 20 --p0 random --p1 VeryEasy
+python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-Green Landfall" --deck1 "Dimir Midrange"
 ```
 
 ## Engine pin
