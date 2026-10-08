@@ -19,8 +19,54 @@ DIFFICULTIES = ("VeryEasy", "Easy", "Medium", "Hard", "VeryHard")
 
 @lru_cache(maxsize=1)
 def load_db() -> CardDb:
-    """The card database, loaded once per process (a few seconds)."""
-    return CardDb(str(CARDS_ROOT))
+    """The card database, loaded once per process. `MTGRL_CARD_DB` can point at a smaller card-data.json
+    (see `write_subset_db`), which cuts each process's memory from ~1 GB to ~50 MB."""
+    return CardDb(os.environ.get("MTGRL_CARD_DB", str(CARDS_ROOT)))
+
+
+def write_subset_db(card_names, path: Path) -> Path:
+    """Write a card-data.json holding only `card_names` plus what the engine derives from the whole database:
+    every face of those cards (shared oracle id) and one card per creature type (the engine builds its
+    "choose a creature type" list from the database). Verified to play out identically to the full database
+    for the mirror deck (tests/test_engine.py)."""
+    data = json.loads((CARDS_ROOT / "card-data.json").read_text(encoding="utf-8"))
+    want = {c.lower() for c in card_names}
+    oracle_ids = {v.get("scryfall_oracle_id") for k, v in data.items() if k in want or k.split(" // ")[0] in want}
+    oracle_ids.discard(None)
+    subset = {k: v for k, v in data.items()
+              if k in want or k.split(" // ")[0] in want or v.get("scryfall_oracle_id") in oracle_ids}
+
+    # The engine seeds its creature-type vocabulary from the whole database: subtypes of Creature/Kindred
+    # entries minus any subtype that also appears on a non-creature entry (card_db.rs,
+    # collect_creature_type_vocabulary). Add entries until the subset yields exactly the same vocabulary.
+    def split(entry):
+        t = entry.get("card_type") or {}
+        creature = bool({"Creature", "Tribal", "Kindred"} & set(t.get("core_types", [])))
+        return creature, set(t.get("subtypes", []))
+
+    def vocabulary(entries):
+        cand, non = set(), set()
+        for v in entries:
+            creature, subs = split(v)
+            (cand if creature else non).update(subs)
+        return cand, non
+
+    cand_all, non_all = vocabulary(data.values())
+    target = cand_all - non_all
+    cand, non = vocabulary(subset.values())
+    for k, v in data.items():  # cover every creature type
+        creature, subs = split(v)
+        if creature and (subs & target) - cand:
+            subset[k] = v
+            cand |= subs
+    for extra in sorted(cand - target - non):  # subtract the non-creature subtypes those entries brought in
+        k = next(k for k, v in data.items() if not split(v)[0] and extra in split(v)[1])
+        subset[k] = data[k]
+        non |= split(data[k])[1]
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(subset), encoding="utf-8")
+    return path
 
 
 def meta_decks(feed: Path = STANDARD_FEED) -> dict[str, list[str]]:
@@ -62,5 +108,5 @@ def new_game(deck0: str | list[str] = "red-vs-green", deck1: list[str] | None = 
     return Game.from_decklists(load_db(), deck0, deck1, seed)
 
 
-__all__ = ["CardDb", "Game", "matchups", "load_db", "meta_decks", "supported_meta_decks", "supported_cards", "deck_gaps", "new_game",
+__all__ = ["CardDb", "Game", "matchups", "load_db", "meta_decks", "supported_meta_decks", "write_subset_db", "supported_cards", "deck_gaps", "new_game",
            "DIFFICULTIES", "mtgrl_engine"]
