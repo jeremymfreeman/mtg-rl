@@ -1,0 +1,101 @@
+"""Tests for the learning stack: encoder (no hidden info), determinization, model, PPO, metrics, subset DB."""
+
+import json
+import random
+
+import numpy as np
+import pytest
+
+engine = pytest.importorskip("mtgrl.engine")
+torch = pytest.importorskip("torch")
+
+if not (engine.CARDS_ROOT / "card-data.json").exists():
+    pytest.skip("card-data.json not generated (run scripts/build_engine.sh)", allow_module_level=True)
+
+from mtgrl.features import OBJECT_FEATURES, encode_decision  # noqa: E402
+from mtgrl.metrics import calibration, wilson  # noqa: E402
+from mtgrl.model import PolicyValueNet, collate  # noqa: E402
+from mtgrl.play import GameResult, Step, mirror_game, net_policy, play_vs_engine  # noqa: E402
+from mtgrl.ppo import advantages  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def midgame():
+    game = mirror_game(11)
+    game.run_ai([0, 1], "VeryEasy", max_actions=120)
+    return game
+
+
+def test_encode_excludes_hidden_cards(midgame):
+    state = json.loads(midgame.state_json())
+    hidden = set(state["players"][1]["hand"]) | set(state["players"][0]["library"]) | set(state["players"][1]["library"])
+    glob, phase, ids, names, feats = midgame.encode(0)
+    assert hidden.isdisjoint(ids)
+    assert set(state["players"][0]["hand"]) <= set(ids)
+    assert len(feats[0]) == OBJECT_FEATURES and len(glob) == 17
+
+
+def test_determinize_resamples_only_opponent(midgame):
+    real = json.loads(midgame.state_json())
+    hand_names = lambda st, p: sorted(st["objects"][str(i)]["name"] for i in st["players"][p]["hand"])  # noqa: E731
+    seen_different = False
+    for seed in range(5):
+        world = json.loads(midgame.determinize(0, seed).state_json())
+        assert hand_names(world, 0) == hand_names(real, 0)
+        assert len(world["players"][1]["hand"]) == len(real["players"][1]["hand"])
+        seen_different |= hand_names(world, 1) != hand_names(real, 1)
+    assert seen_different
+
+
+def test_model_forward_backward(midgame):
+    decisions = [encode_decision(midgame, midgame.acting_player())]
+    game = mirror_game(12)
+    while len(decisions) < 6 and not game.is_terminal():
+        seat = game.acting_player()
+        if game.num_legal_actions() > 1:
+            decisions.append(encode_decision(game, seat))
+        game.run_ai([seat], "VeryEasy", max_actions=1)
+    model = PolicyValueNet()
+    logits, value = model(collate(decisions))
+    assert logits.shape[0] == len(decisions) and value.shape == (len(decisions),)
+    for d, row in zip(decisions, logits):
+        assert torch.isfinite(row[: d.num_actions]).all() and torch.isinf(row[d.num_actions:]).all()
+    loss = torch.nn.functional.cross_entropy(logits, torch.zeros(len(decisions), dtype=torch.long)) + value.sum()
+    loss.backward()
+    assert all(p.grad is None or torch.isfinite(p.grad).all() for p in model.parameters())
+
+
+def test_untrained_net_plays_a_full_game():
+    model = PolicyValueNet().eval()
+    result = play_vs_engine(mirror_game(13), net_policy(model, rng=random.Random(0)), 0, "VeryEasy")
+    assert result.winner in (0, 1) and not result.aborted and result.steps
+
+
+def test_gae_signs():
+    steps = [Step(None, 0, 0.0, 0.5, 1) for _ in range(4)]
+    won = advantages(GameResult(0, 0, "x", 0, 10, steps=steps), 0.95)
+    lost = advantages(GameResult(0, 0, "x", 1, 10, steps=steps), 0.95)
+    assert all(a > 0 for a in won) and all(a < 0 for a in lost)
+
+
+def test_metrics():
+    rate, lo, hi = wilson(60, 100)
+    assert rate == 0.6 and lo < 0.6 < hi
+    perfect = calibration(np.array([0.1, 0.9]), np.array([0, 1]))
+    assert perfect["brier"] == pytest.approx(0.01) and perfect["ece"] == pytest.approx(0.1)
+
+
+def test_subset_card_db_plays_identically(tmp_path):
+    """The small worker database must not change games (same final state as the full database)."""
+    from mtgrl_engine import CardDb, Game
+
+    from mtgrl.play import MIRROR_DECK
+
+    deck = engine.meta_decks()[MIRROR_DECK]
+    small = CardDb(str(engine.write_subset_db(set(deck), tmp_path / "card-data.json")))
+    finals = []
+    for db in (engine.load_db(), small):
+        game = Game.from_decklists(db, deck, deck, 600)
+        game.run_ai([0, 1], "VeryEasy", max_actions=20000)
+        finals.append(game.state_json())
+    assert finals[0] == finals[1]
