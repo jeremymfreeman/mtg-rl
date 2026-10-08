@@ -1,4 +1,4 @@
-"""Policy/value network.
+"""Scry: the policy/value network.
 
 A small transformer reads the visible game state as a set of tokens (one global token + one per visible card).
 The policy scores every legal action against that encoding, so it handles any number of actions. The value
@@ -27,7 +27,7 @@ class ModelConfig:
     dropout: float = 0.0
 
 
-class PolicyValueNet(nn.Module):
+class Scry(nn.Module):
     def __init__(self, cfg: ModelConfig | None = None):
         super().__init__()
         self.cfg = cfg = cfg or ModelConfig()
@@ -97,19 +97,19 @@ def collate(decisions: list[Decision], device: str | torch.device = "cpu") -> di
     return {k: torch.from_numpy(v).to(device, non_blocking=True) for k, v in out.items()}
 
 
-def save(model: PolicyValueNet, path, **extra) -> None:
+def save(model: Scry, path, **extra) -> None:
     torch.save({"config": asdict(model.cfg), "state_dict": model.state_dict(), **extra}, path)
 
 
-def load(path, device: str | torch.device = "cpu") -> tuple[PolicyValueNet, dict]:
+def load(path, device: str | torch.device = "cpu") -> tuple[Scry, dict]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
-    model = PolicyValueNet(ModelConfig(**ckpt["config"])).to(device)
+    model = Scry(ModelConfig(**ckpt["config"])).to(device)
     model.load_state_dict(ckpt["state_dict"])
     return model, ckpt
 
 
 @torch.no_grad()
-def policy_value(model: PolicyValueNet, decision: Decision, banned=()) -> tuple[np.ndarray, float]:
+def policy_value(model: Scry, decision: Decision, banned=()) -> tuple[np.ndarray, float]:
     """Action probabilities and P(win) for one decision (CPU, no grad)."""
     logits, v = model(collate([decision]))
     logits = logits[0]

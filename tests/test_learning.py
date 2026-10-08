@@ -14,7 +14,7 @@ if not (engine.CARDS_ROOT / "card-data.json").exists():
 
 from mtgrl.features import OBJECT_FEATURES, encode_decision  # noqa: E402
 from mtgrl.metrics import calibration, wilson  # noqa: E402
-from mtgrl.model import PolicyValueNet, collate  # noqa: E402
+from mtgrl.model import Scry, collate  # noqa: E402
 from mtgrl.play import GameResult, Step, mirror_game, net_policy, play_vs_engine  # noqa: E402
 from mtgrl.ppo import advantages  # noqa: E402
 
@@ -55,7 +55,7 @@ def test_model_forward_backward(midgame):
         if game.num_legal_actions() > 1:
             decisions.append(encode_decision(game, seat))
         game.run_ai([seat], "VeryEasy", max_actions=1)
-    model = PolicyValueNet()
+    model = Scry()
     logits, value = model(collate(decisions))
     assert logits.shape[0] == len(decisions) and value.shape == (len(decisions),)
     for d, row in zip(decisions, logits):
@@ -66,7 +66,7 @@ def test_model_forward_backward(midgame):
 
 
 def test_untrained_net_plays_a_full_game():
-    model = PolicyValueNet().eval()
+    model = Scry().eval()
     result = play_vs_engine(mirror_game(13), net_policy(model, rng=random.Random(0)), 0, "VeryEasy")
     assert result.winner in (0, 1) and not result.aborted and result.steps
 

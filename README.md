@@ -91,8 +91,8 @@ python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-
 
 ## Training the agent (Mono-Green mirror)
 
-The agent is a small transformer (~1.2M parameters) over the cards it can see. It scores each legal action
-and predicts its P(win). Install PyTorch with CUDA first:
+The agent is **Scry** (`mtgrl/model.py`): a small transformer (~1.2M parameters) over the cards it can see.
+It scores each legal action and predicts its P(win). Install PyTorch with CUDA first:
 `pip install torch --index-url https://download.pytorch.org/whl/cu128`.
 
 ```bash

@@ -1,4 +1,4 @@
-"""PPO update for the policy/value net on games played against the built-in AI.
+"""PPO update for Scry on games played against the built-in AI.
 
 Reward is only the game result (+1 win, -1 loss, 0 draw), so the value head stays an honest P(win).
 Advantages use GAE over the agent's own decisions (opponent moves happen in between and are part of the

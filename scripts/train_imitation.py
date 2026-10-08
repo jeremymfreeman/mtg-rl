@@ -20,7 +20,7 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 
 from mtgrl.metrics import calibration  # noqa: E402
-from mtgrl.model import ModelConfig, PolicyValueNet, collate, save  # noqa: E402
+from mtgrl.model import ModelConfig, Scry, collate, save  # noqa: E402
 
 
 def batches(items, size, shuffle, rng):
@@ -79,7 +79,7 @@ def main() -> None:
     print(f"{len(train)} train / {len(val)} val decisions", flush=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = PolicyValueNet(ModelConfig()).to(device)
+    model = Scry(ModelConfig()).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(train) + args.batch - 1) // args.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)

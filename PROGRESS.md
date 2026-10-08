@@ -2,7 +2,7 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Where we are (2026-10-08): RL agent beating the built-in AI
+## Where we are (2026-10-08): Scry beating the built-in AI
 
 Weeks 1–2 (engine, Python bridge) plus the learning pipeline are done. The agent learns the **Mono-Green
 Landfall mirror** by playing phase-rs's built-in AI over and over, and it improves against every difficulty
@@ -37,7 +37,7 @@ after three straight iterations at a ≥60% training win rate.
 
 ## How the agent works
 
-- **Model:** ~1.2M-parameter transformer over the cards the agent can see (`Game.encode`: public zones + own
+- **Model (Scry):** ~1.2M-parameter transformer over the cards the agent can see (`Game.encode`: public zones + own
   hand; never libraries or the opponent's hand). One learned embedding per card name (hashed), plus per-card
   numbers (tapped, power, counters, zone, ...). The policy scores each legal action from its type, the cards it
   mentions and a few numbers, so any number of actions works. The value head outputs P(win).
