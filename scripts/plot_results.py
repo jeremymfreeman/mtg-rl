@@ -21,9 +21,10 @@ SERIES = {"VeryEasy": "#2a78d6", "Easy": "#eb6834", "Medium": "#1baf7a", "Hard":
 SURFACE, TEXT, TEXT_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 
 
-def style(ax, title: str, xlabel: str, ylabel: str) -> None:
+def style(ax, title: str, xlabel: str, ylabel: str, integer_x: bool = True) -> None:
     ax.set_facecolor(SURFACE)
-    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    if integer_x:
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     ax.set_title(title, loc="left", color=TEXT, fontsize=12, pad=12)
     ax.set_xlabel(xlabel, color=TEXT_2)
     ax.set_ylabel(ylabel, color=TEXT_2)
@@ -121,7 +122,7 @@ def calibration_plot(fit_path: Path, out: Path) -> None:
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     style(ax, "Predicted vs actual win rate (held-out games)", "predicted P(win), first decision of each turn",
-          "actual win rate")
+          "actual win rate", integer_x=False)
     ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left", fontsize=8)
     fig.tight_layout()
     fig.savefig(out / "calibration.png", dpi=150)

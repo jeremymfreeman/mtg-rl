@@ -41,7 +41,7 @@ def fit_platt(p: np.ndarray, y: np.ndarray) -> tuple[float, float]:
         return loss
 
     opt.step(closure)
-    return float(a), float(b)
+    return float(a.detach()), float(b.detach())
 
 
 def first_per_turn(rows: np.ndarray) -> np.ndarray:
