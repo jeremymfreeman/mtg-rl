@@ -2,53 +2,88 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Where we are (2026-10-08)
+## Where we are (2026-10-08): RL agent beating the built-in AI
 
-Weeks 1–2 done. The engine runs natively, from Python, and in the browser.
-- **CLI sim:** `scripts/run_duel.sh` (AI vs AI, ~1 s per VeryEasy game).
-- **Python:** `mtgrl_engine` bindings + `mtgrl` package (agents, Gymnasium env). 9 tests pass. Random vs random
-  ~90 games/min on one core; hidden info is hidden in observations.
-- **Browser UI:** `scripts/run_ui.sh` → http://localhost:5173 (one-time `scripts/setup_ui.sh`).
-- **Not started:** search agents, the model, training, evaluation harness.
+Weeks 1–2 (engine, Python bridge) plus the learning pipeline are done. The agent learns the **Mono-Green
+Landfall mirror** by playing phase-rs's built-in AI over and over, and it improves against every difficulty
+measured.
+
+**Win rate on fixed evaluation seeds** (160 games each, greedy play, seats alternated, 95% Wilson CI):
+
+| Agent | vs VeryEasy | vs Easy | vs Medium | vs Hard |
+|---|---|---|---|---|
+| Random legal moves | 7.5% | 7.0% | – | – |
+| Monte Carlo search, no learning (2 sampled worlds, 20-action playouts, 30 games) | – | 50% (33–67) | – | – |
+| Imitation of the Easy AI (RL iteration 0) | 58.8% (51–66) | 59.4% (52–67) | 61.9% (54–69) | 49.4% (42–57) |
+| **After 15 PPO iterations (~3,400 games vs the AI)** | **78.8% (72–84)** | **71.9% (64–78)** | **71.9% (64–78)** | **66.9% (59–74)** |
+
+Built-in AI against itself in this mirror (100 games each): VeryEasy vs Easy 51.5%, VeryEasy vs Medium 52%,
+Easy vs Medium 52%. The difficulties up to Medium are about equal here, so **Hard is the meaningful target**.
+
+**Calibration of the predicted win %** (`results/calibration.png`, iteration-15 model, 400 games vs
+VeryEasy/Easy on separate seeds). The value head ranks positions well but is ~5× overconfident: when it says
+~2% the agent still wins ~43% of the time. Platt scaling fit on half the games and tested on the other half:
+
+| First decision of each turn (held-out games) | Raw value head | After Platt scaling (a=0.19, b=1.02) | Always predict the base rate |
+|---|---|---|---|
+| Brier score | 0.209 | **0.151** | 0.189 |
+| Expected calibration error | 0.179 | **0.033** | – |
+
+Plots: `results/learning_curve.png`, `results/training_win_rate.png`, `results/calibration.png`. Raw numbers:
+`results/rl_evals.jsonl`, `results/rl_metrics.jsonl`, `results/*.json`.
+
+The RL run (`runs/rl/`) keeps going until about 22:45 on 2026-10-08 (10 hours from 12:44). It moves to Medium, then Hard,
+after three straight iterations at a ≥60% training win rate.
+
+## How the agent works
+
+- **Model:** ~1.2M-parameter transformer over the cards the agent can see (`Game.encode`: public zones + own
+  hand; never libraries or the opponent's hand). One learned embedding per card name (hashed), plus per-card
+  numbers (tapped, power, counters, zone, ...). The policy scores each legal action from its type, the cards it
+  mentions and a few numbers, so any number of actions works. The value head outputs P(win).
+- **Imitation warm start:** 2,500 Easy-vs-Easy games, 587k decisions. Copies the AI's move 80.8% of the time.
+- **RL (PPO):** each iteration plays 224 games against the built-in AI with sampled moves, then updates. The
+  reward is only the game result (+1/−1), so the win % stays a probability; aborted games count as losses so
+  stalling can't pay. GAE (λ 0.95) over the agent's own decisions; the value head is trained on the outcome.
+- **Throughput:** 14 worker processes, each with a card database cut to the mirror deck (363 entries; plays
+  byte-identically to the full database, tested). About 3 minutes per iteration against Easy.
+- **Monte Carlo baseline:** for each legal move, sample hidden cards (`Game.determinize`, phase-ai's
+  determinization), play briefly at random, score the position with a board heuristic.
 
 ## How to resume
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                   # bindings + env still work
-scripts/run_duel.sh --verbose --seed 42        # Green wins on turn 16
-git config core.hooksPath .githooks            # once per clone: enforces conventional commits
+pytest tests                                          # 16 tests: bindings, env, encoder, model, PPO, subset DB
+tail -f runs/logs/rl.log                              # watch the RL run, if it's still going
+python scripts/train_rl.py --resume --hours 8         # continue RL from runs/rl/latest.pt
+python scripts/plot_results.py                        # refresh results/*.png from runs/rl
 ```
 
-Rebuild only if needed: `cd bindings && maturin develop --profile server-release` (after editing
-`bindings/src/lib.rs`), `scripts/build_engine.sh` (after moving the engine pin).
+Stop the run with `taskkill /T /F /PID <pid in runs/logs/rl.pid>`. Use `/T`: the venv's `python.exe` is a
+launcher, and killing only its PID leaves the 14 workers running.
+
+Runs, data and checkpoints live in `runs/` (gitignored): `runs/imitation/` (data 1.4 GB, model),
+`runs/rl/` (`latest.pt`, `iter_XXXX.pt` every 10 iterations, `metrics.jsonl`, `evals.jsonl`, `state.json`).
 
 ## Next steps
 
-Agent design: at each decision, sample the opponent's hidden cards (determinization), run tree search on each
-sample guided by a policy/value network, play the most-visited move, report its win %. Reward is +1 win / −1
-loss only, so the win % stays calibrated.
-
-1. **Speed.** Parallel game runner (one process per core, one `CardDb` each). Build the state/action features
-   in Rust instead of passing ~125 KB of JSON per step. Measure `apply` / `copy` cost.
-2. **Evaluation harness.** Win rate vs engine AI VeryEasy..VeryHard (~400 games each, paired seeds, seats
-   swapped, with confidence intervals). Calibration: Brier score, log-loss, reliability chart. Matchup table
-   for the 7 supported decks.
-3. **Baselines, no learning.** (A) flat Monte Carlo with rollouts, (B) A + determinization, (C) ISMCTS.
-   phase-rs's evaluator (`data/learned-weights.json`) can cut rollouts short.
-4. **Model.** Install torch. Small transformer over the visible cards (one learned embedding per card name,
-   ~1–3M params). Policy head scores each legal action (variable count, replaces the fixed 256-slot mask);
-   value head outputs P(win).
-5. **Imitation bootstrap.** ~50k engine-AI games (Medium/Hard, all deck pairs). Targets: the AI's move and the
-   game result.
-6. **Search + network, then self-play.** (D) ISMCTS guided by the network; (E) self-play where search visit
-   counts become the policy targets.
+1. **Let RL reach Hard and train there.** Check `results/learning_curve.png`; if the Hard win rate plateaus,
+   try a lower learning rate or more games per iteration. A game against Hard costs ~10× one against Easy.
+2. **Search on top of the network** (stage D): determinized lookahead/ISMCTS using the policy as a prior and
+   the value head instead of random playouts. Engine steps cost ~10 ms each, so search budgets stay small; the
+   learned value is what makes search affordable.
+3. **Calibration at the source:** Platt scaling fixes the reported win % after the fact. To fix the value head
+   itself, cut the overfitting: each game gives ~100 decisions with the same outcome, and the value head is
+   trained on all of them for 3 epochs. Try training value on a random subset of decisions per game, a lower
+   value weight, or a TD(λ) target; re-check with `scripts/calibrate.py`.
+4. **More decks:** add the other 6 fully supported meta decks (start with mirrors, then cross-matchups). Each
+   needs its own subset card database (`write_subset_db`).
+5. **VeryHard** as a final benchmark, and a held-out-deck generalization test.
 
 Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.
-
-Open decisions:
-- Start with one mirror match (e.g. Mono-Green vs Mono-Green) before all 7 decks? Recommended.
-- Does the course require an RL component? If yes, step 6 (self-play) is required, not a stretch goal.
+Memory note: Windows commit space runs out with 14 workers on the full card database; the subset database
+fixes that.
 
 Housekeeping: add `jeremymatthew.freeman@calbaptist.edu` to the GitHub account so commits link to the profile.
 Commits use [Conventional Commits](https://www.conventionalcommits.org) (`feat`, `fix`, `docs`, `build`,
