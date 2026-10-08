@@ -1,0 +1,198 @@
+"""Game loops: a policy playing the built-in AI, engine-vs-engine teacher games, and a Monte Carlo baseline.
+
+The learning agent only ever sees `Game.encode` + the legal actions for its own seat (no hidden information).
+The engine rejects a listed action now and then (state unchanged); those indices are banned and the policy
+chooses again. Decisions with a single legal action are applied without asking the policy.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from dataclasses import dataclass, field
+from typing import Callable
+
+import numpy as np
+
+from mtgrl.engine import Game, meta_decks, new_game
+from mtgrl.features import Decision, encode_decision
+
+MIRROR_DECK = "Mono-Green Landfall"
+MAX_AGENT_DECISIONS = 1500  # normal games need a few hundred; more means the agent is looping
+MAX_TURNS = 60
+
+
+def mirror_game(seed: int, deck: str = MIRROR_DECK) -> Game:
+    cards = meta_decks()[deck]
+    return new_game(cards, cards, seed=seed)
+
+
+@dataclass
+class Step:
+    decision: Decision
+    action: int
+    logp: float
+    value: float  # P(win) predicted at this decision
+    turn: int
+
+
+@dataclass
+class GameResult:
+    seed: int
+    agent_seat: int
+    opponent: str
+    winner: int | None
+    turns: int
+    aborted: bool = False
+    steps: list[Step] = field(default_factory=list)
+
+    @property
+    def outcome(self) -> float:
+        """1 = agent won, 0 = lost, 0.5 = draw. An aborted game (decision cap, turn cap, stalled engine) counts
+        as a loss, so the agent can't learn to stall (e.g. loop casting and cancelling) instead of losing."""
+        if self.aborted:
+            return 0.0
+        if self.winner is None:
+            return 0.5
+        return float(self.winner == self.agent_seat)
+
+
+# A policy maps (game, seat, banned indices) -> (action index, Step or None).
+Policy = Callable[[Game, int, set], tuple[int, Step | None]]
+
+
+def net_policy(model, sample: bool = True, rng: random.Random | None = None) -> Policy:
+    from mtgrl.model import policy_value
+
+    rng = rng or random.Random()
+
+    def act(game: Game, seat: int, banned: set) -> tuple[int, Step]:
+        decision = encode_decision(game, seat)
+        probs, value = policy_value(model, decision, banned)
+        if sample:
+            idx = rng.choices(range(len(probs)), weights=probs)[0]
+        else:
+            idx = int(np.argmax(probs))
+        return idx, Step(decision, idx, math.log(max(probs[idx], 1e-12)), value, game.turn())
+
+    return act
+
+
+def random_policy(rng: random.Random | None = None) -> Policy:
+    rng = rng or random.Random()
+
+    def act(game: Game, seat: int, banned: set) -> tuple[int, None]:
+        return rng.choice([i for i in range(game.num_legal_actions()) if i not in banned]), None
+
+    return act
+
+
+def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, seed: int = 0) -> GameResult:
+    """The policy plays `agent_seat`; the built-in AI at difficulty `opponent` plays the other seat."""
+    result = GameResult(seed, agent_seat, opponent, None, 0)
+    banned: set[int] = set()
+    decisions = 0
+    while not game.is_terminal():
+        seat = game.acting_player()
+        if seat is None or game.turn() > MAX_TURNS:
+            result.aborted = True
+            break
+        if seat != agent_seat:
+            try:
+                if not game.run_ai([seat], opponent, max_actions=2000):
+                    result.aborted = True  # the AI made no progress
+                    break
+            except RuntimeError:
+                result.aborted = True
+                break
+            banned.clear()
+            continue
+        decisions += 1
+        n = game.num_legal_actions()
+        if decisions > MAX_AGENT_DECISIONS or len(banned) >= n:
+            result.aborted = True
+            break
+        if n == 1:
+            idx, step = 0, None
+        else:
+            idx, step = policy(game, seat, banned)
+        try:
+            game.apply(idx)
+        except ValueError:
+            banned.add(idx)
+            continue
+        banned.clear()
+        if step is not None:
+            result.steps.append(step)
+    result.winner = game.winner()
+    result.turns = game.turn()
+    return result
+
+
+def teacher_game(game: Game, difficulty: str) -> tuple[list[tuple[int, Decision, int]], int | None]:
+    """Built-in AI vs itself. Returns (seat, decision, AI's chosen index) for every multi-choice decision,
+    and the winner. Used as imitation data."""
+    samples = []
+    while not game.is_terminal() and game.turn() <= MAX_TURNS:
+        seat = game.acting_player()
+        if seat is None:
+            break
+        actions = game.legal_actions()
+        if len(actions) > 1:
+            choice = game.ai_suggest(difficulty)
+            if choice in actions:
+                idx = actions.index(choice)
+                samples.append((seat, encode_decision(game, seat, actions), idx))
+                try:
+                    game.apply(idx)
+                    continue
+                except ValueError:
+                    samples.pop()
+        try:  # single action, or the AI's pick isn't in the list / was rejected: let the AI act directly
+            if not game.run_ai([seat], difficulty, max_actions=1):
+                break  # the AI made no progress either; give up on this game
+        except RuntimeError:
+            break
+    return samples, game.winner()
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Monte Carlo baseline (no learning): try each legal action on sampled worlds, finish with short random
+# playouts, score unfinished playouts with a simple board heuristic.
+
+
+def heuristic_win_prob(game: Game, seat: int) -> float:
+    """Crude P(win) from life, board power and cards in hand. Only for scoring truncated playouts."""
+    if game.is_terminal():
+        w = game.winner()
+        return 0.5 if w is None else float(w == seat)
+    glob, _, _, _, feats = game.encode(seat)
+    life = (glob[0] - glob[1]) * 20
+    hand = (glob[2] - glob[3]) * 7
+    power = sum((f[7] * 5) * (1 if f[5] else -1) for f in feats if f[1] and f[13])
+    lands = sum((1 if f[5] else -1) for f in feats if f[1] and f[14])
+    return 1 / (1 + math.exp(-(life / 6 + power / 4 + hand / 4 + lands / 4)))
+
+
+def flat_mc_policy(worlds: int = 4, playout_actions: int = 150, rng: random.Random | None = None) -> Policy:
+    rng = rng or random.Random()
+
+    def act(game: Game, seat: int, banned: set) -> tuple[int, None]:
+        candidates = [i for i in range(game.num_legal_actions()) if i not in banned]
+        best, best_score = candidates[0], -1.0
+        for i in candidates:
+            score = 0.0
+            for _ in range(worlds):
+                world = game.determinize(seat, rng.getrandbits(63))
+                try:
+                    world.apply(i)
+                except ValueError:
+                    score = -1.0
+                    break
+                world.random_playout(rng.getrandbits(63), playout_actions)
+                score += heuristic_win_prob(world, seat) / worlds
+            if score > best_score:
+                best, best_score = i, score
+        return best, None
+
+    return act
