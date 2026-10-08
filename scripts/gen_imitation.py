@@ -30,18 +30,20 @@ def main() -> None:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tasks = [{"seed": args.seed + i, "difficulty": args.difficulty} for i in range(args.games)]
-    samples, winners, start = [], [], time.time()
+    samples, game_ids, winners, start = [], [], [], time.time()
     with make_pool(args.workers, mirror_card_db()) as pool:
         futures = [pool.submit(teacher, t) for t in tasks]
         for i, future in enumerate(as_completed(futures)):
             game_samples, winner = future.result()
             samples.extend(game_samples)
+            game_ids.extend([i] * len(game_samples))
             winners.append(winner)
             if (i + 1) % 200 == 0:
                 rate = (i + 1) / (time.time() - start)
                 print(f"{i + 1}/{args.games} games, {len(samples)} samples, {rate * 60:.0f} games/min", flush=True)
     with open(out, "wb") as f:
-        pickle.dump({"difficulty": args.difficulty, "games": args.games, "samples": samples}, f, protocol=5)
+        pickle.dump({"difficulty": args.difficulty, "games": args.games, "samples": samples,
+                     "game_ids": game_ids}, f, protocol=5)
     print(f"wrote {len(samples)} samples from {args.games} games to {out} "
           f"(P0 wins {winners.count(0)}, P1 wins {winners.count(1)}, other {len(winners) - winners.count(0) - winners.count(1)})")
 

@@ -60,13 +60,22 @@ def main() -> None:
     args = ap.parse_args()
 
     rng = random.Random(0)
-    items = []
+    train, val = [], []
     for path in args.data:
         with open(path, "rb") as f:
-            items.extend(pickle.load(f)["samples"])
-    rng.shuffle(items)
-    n_val = max(1000, len(items) // 20)
-    val, train = items[:n_val], items[n_val:]
+            data = pickle.load(f)
+        if "game_ids" in data:  # hold out whole games, so the value head can't memorize a game's outcome
+            games = sorted(set(data["game_ids"]))
+            held_out = set(rng.sample(games, max(1, len(games) // 20)))
+            for item, g in zip(data["samples"], data["game_ids"]):
+                (val if g in held_out else train).append(item)
+        else:  # older data without game ids: split by decision (value metrics will be optimistic)
+            items = data["samples"]
+            rng.shuffle(items)
+            n_val = max(1000, len(items) // 20)
+            val.extend(items[:n_val])
+            train.extend(items[n_val:])
+    rng.shuffle(train)
     print(f"{len(train)} train / {len(val)} val decisions", flush=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
