@@ -1,6 +1,6 @@
 """Plot RL progress and calibration into results/.
 
-    python scripts/plot_results.py --run runs/rl --eval results/final_eval.json
+    python scripts/plot_results.py --run runs/rl --calibration results/calibration_fit.json
 """
 
 from __future__ import annotations
@@ -103,26 +103,25 @@ def training_curve(run: Path, out: Path) -> None:
     plt.close(fig)
 
 
-def calibration_plot(report_path: Path, out: Path) -> None:
-    if not report_path or not report_path.exists():
+def calibration_plot(fit_path: Path, out: Path) -> None:
+    """Reliability on held-out games, before and after Platt scaling (from scripts/calibrate.py)."""
+    if not fit_path or not fit_path.exists():
         return
-    report = json.loads(report_path.read_text())
+    fit = json.loads(fit_path.read_text())["first_decision_per_turn"]
     fig, ax = plt.subplots(figsize=(5.5, 5.5), facecolor=SURFACE)
     ax.plot([0, 1], [0, 1], color=TEXT_2, linewidth=1, linestyle=(0, (4, 4)), label="perfect calibration")
-    for row in report["results"]:
-        cal = row.get("calibration")
-        if not cal:
-            continue
-        table = cal["reliability"]
-        color = SERIES.get(row["opponent"], TEXT_2)
+    for key, label, color in (("raw", "value head", SERIES["VeryEasy"]),
+                              ("scaled", "after Platt scaling", SERIES["Easy"])):
+        cal = fit[key]
+        table = [t for t in cal["reliability"] if t["n"] >= 20]
         ax.plot([t["predicted"] for t in table], [t["actual"] for t in table], color=color, linewidth=2,
-                marker="o", markersize=6,
-                label=f"vs {row['opponent']} (Brier {cal['brier']:.3f}, ECE {cal['ece']:.3f})")
+                marker="o", markersize=6, label=f"{label} (Brier {cal['brier']:.3f}, ECE {cal['ece']:.3f})")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    style(ax, "Predicted vs actual win rate", "predicted P(win) at the decision", "actual win rate")
+    style(ax, "Predicted vs actual win rate (held-out games)", "predicted P(win), first decision of each turn",
+          "actual win rate")
     ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left", fontsize=8)
     fig.tight_layout()
     fig.savefig(out / "calibration.png", dpi=150)
@@ -132,14 +131,14 @@ def calibration_plot(report_path: Path, out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", default="runs/rl")
-    ap.add_argument("--eval", default="results/final_eval.json")
+    ap.add_argument("--calibration", default="results/calibration_fit.json")
     ap.add_argument("--out", default="results")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     learning_curve(Path(args.run), out)
     training_curve(Path(args.run), out)
-    calibration_plot(Path(args.eval), out)
+    calibration_plot(Path(args.calibration), out)
     print("wrote plots to", out, file=sys.stderr)
 
 

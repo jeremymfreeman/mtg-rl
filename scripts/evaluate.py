@@ -38,15 +38,18 @@ def main() -> None:
     ap.add_argument("--playout-actions", type=int, default=150, help="mc: random playout length")
     ap.add_argument("--ladder", action="store_true", help="built-in AI vs built-in AI instead")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
-    ap.add_argument("--out", help="write the report as JSON here")
+    ap.add_argument("--seed", type=int, default=EVAL_SEED, help="first game seed (use another range for held-out sets)")
+    ap.add_argument("--out", help="write the report as JSON here (raw predictions go next to it as .npz)")
     args = ap.parse_args()
 
-    report = {"agent": "ladder" if args.ladder else args.agent, "checkpoint": args.checkpoint, "results": []}
+    report = {"agent": "ladder" if args.ladder else args.agent, "checkpoint": args.checkpoint, "seed": args.seed,
+              "results": []}
+    raw = {}
     with make_pool(args.workers, mirror_card_db()) as pool:
         if args.ladder:
             for i, a in enumerate(args.opponents):
                 for b in args.opponents[i + 1:]:
-                    tasks = [{"seed": EVAL_SEED + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a}
+                    tasks = [{"seed": args.seed + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a}
                              for k in range(args.games)]
                     res = list(pool.map(engine_vs_engine, tasks, chunksize=1))
                     wins_a = sum((w == 0) if k % 2 == 0 else (w == 1) for k, (w, _) in enumerate(res))
@@ -58,7 +61,7 @@ def main() -> None:
         else:
             for opp in args.opponents:
                 start = time.time()
-                tasks = [{"agent": args.agent, "checkpoint": args.checkpoint, "seed": EVAL_SEED + k,
+                tasks = [{"agent": args.agent, "checkpoint": args.checkpoint, "seed": args.seed + k,
                           "seat": k % 2, "opponent": opp, "sample": args.sample, "worlds": args.worlds,
                           "playout_actions": args.playout_actions} for k in range(args.games)]
                 res = list(pool.map(vs_engine, tasks, chunksize=1))
@@ -70,15 +73,24 @@ def main() -> None:
                 if preds:
                     outs = [r.outcome for r in res for s in r.steps]
                     row["calibration"] = calibration(np.array(preds), np.array(outs))
+                    # Every decision over-weights long games; also score the first decision of each turn.
+                    firsts = [(s.value, r.outcome) for r in res
+                              for i, s in enumerate(r.steps) if i == 0 or r.steps[i - 1].turn != s.turn]
+                    row["calibration_per_turn"] = calibration(*map(np.array, zip(*firsts)))
+                    raw[opp] = np.array([(g, s.turn, s.value, r.outcome) for g, r in enumerate(res) for s in r.steps])
                 report["results"].append(row)
                 print(json.dumps({k: v for k, v in row.items() if k != "calibration"}), flush=True)
                 if "calibration" in row:
                     c = row["calibration"]
-                    print(f"  calibration: brier {c['brier']:.3f} (base rate {c['base_rate_brier']:.3f}), "
-                          f"ece {c['ece']:.3f}, n {c['n']}", flush=True)
+                    t = row["calibration_per_turn"]
+                    print(f"  calibration (every decision): brier {c['brier']:.3f} (base rate "
+                          f"{c['base_rate_brier']:.3f}), ece {c['ece']:.3f}, n {c['n']}; (first decision per turn): "
+                          f"brier {t['brier']:.3f}, ece {t['ece']:.3f}, n {t['n']}", flush=True)
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(json.dumps(report, indent=2))
+        if raw:  # columns: game index, turn, predicted P(win), outcome
+            np.savez(Path(args.out).with_suffix(".npz"), **raw)
 
 
 if __name__ == "__main__":
