@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Enforce Conventional Commits (https://www.conventionalcommits.org) on the subject line.
+# Enable once per clone: git config core.hooksPath .githooks
+subject="$(head -n1 "$1")"
+case "$subject" in
+  Merge\ *|Revert\ *|fixup!\ *|squash!\ *) exit 0 ;;
+esac
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+if ! printf '%s' "$subject" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: .+"; then
+  echo "commit-msg: subject must be a conventional commit, e.g." >&2
+  echo "  feat(env): add determinized rollouts" >&2
+  echo "  fix(bindings): dedupe mulligan actions" >&2
+  echo "allowed types: ${types//|/, }" >&2
+  echo "got: $subject" >&2
+  exit 1
+fi

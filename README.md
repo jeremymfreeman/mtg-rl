@@ -89,6 +89,11 @@ python scripts/play_games.py --games 20 --p0 random --p1 VeryEasy
 python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-Green Landfall" --deck1 "Dimir Midrange"
 ```
 
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org), e.g. `feat(env): ...`, `fix(bindings): ...`,
+`docs: ...`. Enable the checking hook once per clone: `git config core.hooksPath .githooks`.
+
 ## Engine pin
 
 `engine/phase` is pinned to phase-rs `61e85507` (release v0.98.0, 2026-09-30). To move the pin:
