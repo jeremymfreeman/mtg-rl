@@ -1,0 +1,156 @@
+"""Reinforcement learning against the built-in AI (Mono-Green mirror).
+
+Each iteration the current model plays a batch of games against the phase-rs AI, then PPO updates it from the
+results. Every few iterations it is evaluated (greedy play, fixed seeds) against each AI difficulty. When its
+recent win rate against the current opponent reaches --promote-at, the opponent moves up a difficulty.
+
+    python scripts/train_rl.py --init runs/imitation/model.pt --out runs/rl --hours 6
+    python scripts/train_rl.py --out runs/rl --resume --hours 6
+
+Writes runs/rl/latest.pt, checkpoints, metrics.jsonl (one line per iteration) and evals.jsonl.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+
+from mtgrl.metrics import calibration, wilson  # noqa: E402
+from mtgrl.model import load, save  # noqa: E402
+from mtgrl.ppo import PPOConfig, update  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, make_pool, mirror_card_db, vs_engine  # noqa: E402
+
+LADDER = ["VeryEasy", "Easy", "Medium", "Hard"]
+EVAL_SEED = 50_000_000
+
+
+def evaluate(pool, checkpoint: str, opponent: str, games: int) -> dict:
+    tasks = [{"agent": "net", "checkpoint": checkpoint, "seed": EVAL_SEED + i, "seat": i % 2,
+              "opponent": opponent, "sample": False} for i in range(games)]
+    results = list(pool.map(vs_engine, tasks, chunksize=1))
+    wins = sum(r.outcome for r in results)
+    rate, lo, hi = wilson(wins, len(results))
+    preds = [s.value for r in results for s in r.steps]
+    outs = [r.outcome for r in results for s in r.steps]
+    cal = calibration(np.array(preds), np.array(outs)) if preds else {}
+    return {"opponent": opponent, "games": len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+            "aborted": sum(r.aborted for r in results), "avg_turns": float(np.mean([r.turns for r in results])),
+            "brier": cal.get("brier"), "ece": cal.get("ece")}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--init", default="runs/imitation/model.pt", help="starting checkpoint")
+    ap.add_argument("--out", default="runs/rl")
+    ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--hours", type=float, default=6.0)
+    ap.add_argument("--games-per-iter", type=int, default=224)
+    ap.add_argument("--start-opponent", default="Easy", choices=LADDER)
+    ap.add_argument("--promote-at", type=float, default=0.6)
+    ap.add_argument("--eval-every", type=int, default=5)
+    ap.add_argument("--slow-eval-every", type=int, default=15,
+                    help="iterations between evals against Medium/Hard (their games are ~5x slower)")
+    ap.add_argument("--eval-games", type=int, default=140)
+    ap.add_argument("--eval-opponents", nargs="+", default=["VeryEasy", "Easy", "Medium"])
+    ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    ap.add_argument("--lr", type=float, default=1e-4)
+    args = ap.parse_args()
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    state_path, latest = out / "state.json", out / "latest.pt"
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+
+    if args.resume and state_path.exists():
+        state = json.loads(state_path.read_text())
+        model, _ = load(latest, device)
+    else:
+        state = {"iteration": 0, "level": LADDER.index(args.start_opponent), "seed": 0, "recent": [],
+                 "promotions": []}
+        model, _ = load(args.init, device)
+        save(model, latest, stage="rl", iteration=0)
+        shutil.copy(latest, out / "iter_0000.pt")
+        state_path.write_text(json.dumps(state, indent=2))
+    model.eval()
+    cfg = PPOConfig(lr=args.lr)
+    opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=0.0)
+    if args.resume and (out / "optimizer.pt").exists():
+        opt.load_state_dict(torch.load(out / "optimizer.pt", map_location=device))
+
+    deadline = time.time() + args.hours * 3600
+    with make_pool(args.workers, mirror_card_db()) as pool, \
+            open(out / "metrics.jsonl", "a") as metrics, open(out / "evals.jsonl", "a") as evals:
+        if state["iteration"] == 0 and not state.get("initial_eval_done"):
+            for opp in args.eval_opponents:
+                e = evaluate(pool, str(latest), opp, args.eval_games) | {"iteration": 0}
+                evals.write(json.dumps(e) + "\n")
+                evals.flush()
+                print("eval", e, flush=True)
+            state["initial_eval_done"] = True
+            state_path.write_text(json.dumps(state, indent=2))
+
+        while time.time() < deadline:
+            t0 = time.time()
+            opponent = LADDER[state["level"]]
+            tasks = [{"agent": "net", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
+                      "opponent": opponent, "sample": True, "keep_steps": True}
+                     for i in range(args.games_per_iter)]
+            state["seed"] += args.games_per_iter
+            results = list(pool.map(vs_engine, tasks, chunksize=1))
+            t_play = time.time() - t0
+
+            wins = sum(r.outcome for r in results)
+            preds = [s.value for r in results for s in r.steps]
+            outs = [r.outcome for r in results for s in r.steps]
+            stats = update(model, opt, results, cfg, device)
+            state["iteration"] += 1
+            it = state["iteration"]
+
+            tmp = out / "latest.tmp"
+            save(model, tmp, stage="rl", iteration=it, opponent=opponent)
+            os.replace(tmp, latest)
+            torch.save(opt.state_dict(), out / "optimizer.pt")
+            if it % 10 == 0:
+                shutil.copy(latest, out / f"iter_{it:04d}.pt")
+
+            win_rate = wins / len(results)
+            state["recent"] = (state["recent"] + [win_rate])[-3:]
+            row = {"iteration": it, "opponent": opponent, "games": len(results), "win_rate": win_rate,
+                   "aborted": sum(r.aborted for r in results),
+                   "avg_turns": float(np.mean([r.turns for r in results])),
+                   "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
+                   "play_s": round(t_play), "total_s": round(time.time() - t0), **stats}
+            metrics.write(json.dumps(row) + "\n")
+            metrics.flush()
+            print(json.dumps(row), flush=True)
+
+            if (len(state["recent"]) == 3 and min(state["recent"]) >= args.promote_at
+                    and state["level"] + 1 < len(LADDER)):
+                state["level"] += 1
+                state["recent"] = []
+                state["promotions"].append({"iteration": it, "to": LADDER[state["level"]]})
+                print(f"promoted to {LADDER[state['level']]} at iteration {it}", flush=True)
+
+            if it % args.eval_every == 0:
+                for opp in args.eval_opponents:
+                    if opp in ("Medium", "Hard") and it % args.slow_eval_every:
+                        continue
+                    e = evaluate(pool, str(latest), opp, args.eval_games) | {"iteration": it}
+                    evals.write(json.dumps(e) + "\n")
+                    evals.flush()
+                    print("eval", e, flush=True)
+            state_path.write_text(json.dumps(state, indent=2))
+
+
+if __name__ == "__main__":
+    main()

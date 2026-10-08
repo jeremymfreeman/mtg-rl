@@ -1,0 +1,104 @@
+"""Supervised warm start: learn the built-in AI's choices (policy) and who went on to win (value).
+
+    python scripts/train_imitation.py --data runs/imitation/easy.pkl --out runs/imitation/model.pt
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+import random
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import numpy as np  # noqa: E402
+import torch  # noqa: E402
+import torch.nn.functional as F  # noqa: E402
+
+from mtgrl.metrics import calibration  # noqa: E402
+from mtgrl.model import ModelConfig, PolicyValueNet, collate, save  # noqa: E402
+
+
+def batches(items, size, shuffle, rng):
+    order = list(range(len(items)))
+    if shuffle:
+        rng.shuffle(order)
+    for i in range(0, len(order), size):
+        yield [items[j] for j in order[i:i + size]]
+
+
+@torch.no_grad()
+def evaluate(model, items, device, size=1024):
+    model.eval()
+    correct, preds, outcomes, loss = 0, [], [], 0.0
+    for chunk in batches(items, size, False, None):
+        b = collate([d for d, _, _ in chunk], device)
+        target = torch.tensor([a for _, a, _ in chunk], device=device)
+        logits, v = model(b)
+        loss += F.cross_entropy(logits, target, reduction="sum").item()
+        correct += (logits.argmax(-1) == target).sum().item()
+        preds.extend(torch.sigmoid(v).cpu().tolist())
+        outcomes.extend(o for _, _, o in chunk)
+    model.train()
+    cal = calibration(np.array(preds), np.array(outcomes))
+    return {"policy_loss": loss / len(items), "top1": correct / len(items), "value_brier": cal["brier"],
+            "value_ece": cal["ece"]}
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", nargs="+", default=["runs/imitation/easy.pkl"])
+    ap.add_argument("--out", default="runs/imitation/model.pt")
+    ap.add_argument("--epochs", type=int, default=4)
+    ap.add_argument("--batch", type=int, default=512)
+    ap.add_argument("--lr", type=float, default=5e-4)
+    ap.add_argument("--value-weight", type=float, default=0.5)
+    args = ap.parse_args()
+
+    rng = random.Random(0)
+    items = []
+    for path in args.data:
+        with open(path, "rb") as f:
+            items.extend(pickle.load(f)["samples"])
+    rng.shuffle(items)
+    n_val = max(1000, len(items) // 20)
+    val, train = items[:n_val], items[n_val:]
+    print(f"{len(train)} train / {len(val)} val decisions", flush=True)
+
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    model = PolicyValueNet(ModelConfig()).to(device)
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    steps = args.epochs * ((len(train) + args.batch - 1) // args.batch)
+    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
+
+    history = [{"epoch": 0, **evaluate(model, val, device)}]
+    print(history[-1], flush=True)
+    for epoch in range(1, args.epochs + 1):
+        start = time.time()
+        for chunk in batches(train, args.batch, True, rng):
+            b = collate([d for d, _, _ in chunk], device)
+            target = torch.tensor([a for _, a, _ in chunk], device=device)
+            outcome = torch.tensor([o for _, _, o in chunk], device=device, dtype=torch.float32)
+            logits, v = model(b)
+            loss = F.cross_entropy(logits, target) + args.value_weight * F.binary_cross_entropy_with_logits(v, outcome)
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            sched.step()
+        history.append({"epoch": epoch, "seconds": round(time.time() - start), **evaluate(model, val, device)})
+        print(history[-1], flush=True)
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    save(model.cpu(), out, stage="imitation", history=history)
+    out.with_suffix(".json").write_text(json.dumps(history, indent=2))
+    print(f"saved {out}")
+
+
+if __name__ == "__main__":
+    main()

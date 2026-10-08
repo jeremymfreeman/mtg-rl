@@ -1,0 +1,92 @@
+"""PPO update for the policy/value net on games played against the built-in AI.
+
+Reward is only the game result (+1 win, -1 loss, 0 draw), so the value head stays an honest P(win).
+Advantages use GAE over the agent's own decisions (opponent moves happen in between and are part of the
+environment). The value head is trained on the final outcome (Monte Carlo target).
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
+from mtgrl.model import collate
+from mtgrl.play import GameResult
+
+
+@dataclass
+class PPOConfig:
+    lr: float = 1e-4
+    epochs: int = 3
+    minibatch: int = 512
+    clip: float = 0.2
+    gae_lambda: float = 0.95
+    value_coef: float = 0.5
+    entropy_coef: float = 0.01
+    max_grad_norm: float = 1.0
+
+
+def advantages(result: GameResult, lam: float) -> list[float]:
+    """GAE over one game's recorded decisions, with values mapped from P(win) to [-1, 1]."""
+    values = [2 * s.value - 1 for s in result.steps]
+    final = 2 * result.outcome - 1
+    adv, running = [0.0] * len(values), 0.0
+    for t in reversed(range(len(values))):
+        next_value = values[t + 1] if t + 1 < len(values) else 0.0
+        reward = final if t == len(values) - 1 else 0.0
+        running = reward + next_value - values[t] + lam * running
+        adv[t] = running
+    return adv
+
+
+def update(model, opt, results: list[GameResult], cfg: PPOConfig, device) -> dict:
+    items = []
+    for r in results:
+        for step, a in zip(r.steps, advantages(r, cfg.gae_lambda)):
+            items.append((step.decision, step.action, step.logp, a, r.outcome))
+    if not items:
+        return {}
+    adv = np.array([it[3] for it in items], np.float32)
+    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+    items = [(d, a, lp, float(x), o) for (d, a, lp, _, o), x in zip(items, adv)]
+
+    model.train()
+    stats = {"policy_loss": [], "value_loss": [], "entropy": [], "clip_frac": [], "approx_kl": []}
+    for _ in range(cfg.epochs):
+        random.shuffle(items)
+        for i in range(0, len(items), cfg.minibatch):
+            chunk = items[i:i + cfg.minibatch]
+            b = collate([c[0] for c in chunk], device)
+            action = torch.tensor([c[1] for c in chunk], device=device)
+            old_logp = torch.tensor([c[2] for c in chunk], device=device)
+            advantage = torch.tensor([c[3] for c in chunk], device=device)
+            outcome = torch.tensor([c[4] for c in chunk], device=device, dtype=torch.float32)
+
+            logits, v = model(b)
+            logp_all = F.log_softmax(logits, -1)
+            logp = logp_all.gather(1, action[:, None]).squeeze(1)
+            ratio = torch.exp(logp - old_logp)
+            pg = -torch.min(ratio * advantage, ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * advantage).mean()
+            # Padding actions have log-prob -inf; zero them first (a torch.where after the product would still
+            # backpropagate NaN through the unselected branch).
+            probs = logp_all.exp()
+            entropy = -(probs * logp_all.masked_fill(~b["act_mask"], 0.0)).sum(-1).mean()
+            value_loss = F.binary_cross_entropy_with_logits(v, outcome)
+            loss = pg + cfg.value_coef * value_loss - cfg.entropy_coef * entropy
+
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
+            opt.step()
+
+            stats["policy_loss"].append(pg.item())
+            stats["value_loss"].append(value_loss.item())
+            stats["entropy"].append(entropy.item())
+            stats["clip_frac"].append(((ratio - 1).abs() > cfg.clip).float().mean().item())
+            stats["approx_kl"].append((old_logp - logp).mean().item())
+    model.eval()
+    return {k: float(np.mean(v)) for k, v in stats.items()} | {"decisions": len(items)}
