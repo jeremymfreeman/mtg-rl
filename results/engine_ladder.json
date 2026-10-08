@@ -1,0 +1,30 @@
+{
+  "agent": "ladder",
+  "checkpoint": null,
+  "results": [
+    {
+      "a": "VeryEasy",
+      "b": "Easy",
+      "games": 100,
+      "a_win_rate": 0.515,
+      "ci_low": 0.4183165910805201,
+      "ci_high": 0.6105735646951999
+    },
+    {
+      "a": "VeryEasy",
+      "b": "Medium",
+      "games": 100,
+      "a_win_rate": 0.52,
+      "ci_low": 0.4231640509017654,
+      "ci_high": 0.6153561567991945
+    },
+    {
+      "a": "Easy",
+      "b": "Medium",
+      "games": 100,
+      "a_win_rate": 0.52,
+      "ci_low": 0.4231640509017654,
+      "ci_high": 0.6153561567991945
+    }
+  ]
+}

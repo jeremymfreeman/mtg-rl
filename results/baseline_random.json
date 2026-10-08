@@ -1,0 +1,26 @@
+{
+  "agent": "random",
+  "checkpoint": null,
+  "results": [
+    {
+      "opponent": "VeryEasy",
+      "games": 200,
+      "win_rate": 0.075,
+      "ci_low": 0.045974507057252416,
+      "ci_high": 0.12004459797332034,
+      "aborted": 0,
+      "avg_turns": 16.36,
+      "seconds": 189
+    },
+    {
+      "opponent": "Easy",
+      "games": 200,
+      "win_rate": 0.07,
+      "ci_low": 0.04215178292291873,
+      "ci_high": 0.11405578216683726,
+      "aborted": 0,
+      "avg_turns": 15.47,
+      "seconds": 142
+    }
+  ]
+}

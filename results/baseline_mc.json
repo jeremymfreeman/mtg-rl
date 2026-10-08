@@ -1,0 +1,16 @@
+{
+  "agent": "mc",
+  "checkpoint": null,
+  "results": [
+    {
+      "opponent": "Easy",
+      "games": 30,
+      "win_rate": 0.5,
+      "ci_low": 0.33153851227173764,
+      "ci_high": 0.6684614877282624,
+      "aborted": 0,
+      "avg_turns": 14.333333333333334,
+      "seconds": 844
+    }
+  ]
+}

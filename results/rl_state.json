@@ -1,0 +1,16 @@
+{
+  "iteration": 18,
+  "level": 2,
+  "seed": 4032,
+  "recent": [
+    0.7053571428571429,
+    0.6517857142857143
+  ],
+  "promotions": [
+    {
+      "iteration": 16,
+      "to": "Medium"
+    }
+  ],
+  "initial_eval_done": true
+}

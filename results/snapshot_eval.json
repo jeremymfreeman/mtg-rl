@@ -1,0 +1,303 @@
+{
+  "agent": "net",
+  "checkpoint": "runs/snapshots/rl_snapshot.pt",
+  "seed": 70000000,
+  "results": [
+    {
+      "opponent": "VeryEasy",
+      "games": 200,
+      "win_rate": 0.785,
+      "ci_low": 0.7229757022632792,
+      "ci_high": 0.836282074363278,
+      "aborted": 0,
+      "avg_turns": 13.22,
+      "seconds": 417,
+      "calibration": {
+        "n": 17171,
+        "brier": 0.1967884321472076,
+        "log_loss": 0.8812250525340765,
+        "ece": 0.18166095822701278,
+        "base_rate_brier": 0.16225004120070705,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 3541,
+            "predicted": 0.017,
+            "actual": 0.489
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 535,
+            "predicted": 0.145,
+            "actual": 0.664
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 396,
+            "predicted": 0.249,
+            "actual": 0.687
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 348,
+            "predicted": 0.349,
+            "actual": 0.701
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 382,
+            "predicted": 0.45,
+            "actual": 0.715
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 425,
+            "predicted": 0.553,
+            "actual": 0.736
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 537,
+            "predicted": 0.65,
+            "actual": 0.793
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 646,
+            "predicted": 0.753,
+            "actual": 0.819
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 952,
+            "predicted": 0.854,
+            "actual": 0.837
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 9409,
+            "predicted": 0.988,
+            "actual": 0.928
+          }
+        ]
+      },
+      "calibration_per_turn": {
+        "n": 1775,
+        "brier": 0.2140146844677224,
+        "log_loss": 0.8356028062523545,
+        "ece": 0.1869989219506999,
+        "base_rate_brier": 0.19307407260464188,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 385,
+            "predicted": 0.018,
+            "actual": 0.418
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 71,
+            "predicted": 0.147,
+            "actual": 0.592
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 53,
+            "predicted": 0.253,
+            "actual": 0.698
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 61,
+            "predicted": 0.348,
+            "actual": 0.721
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 75,
+            "predicted": 0.451,
+            "actual": 0.6
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 125,
+            "predicted": 0.552,
+            "actual": 0.72
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 131,
+            "predicted": 0.651,
+            "actual": 0.794
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 136,
+            "predicted": 0.751,
+            "actual": 0.846
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 150,
+            "predicted": 0.85,
+            "actual": 0.873
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 588,
+            "predicted": 0.977,
+            "actual": 0.922
+          }
+        ]
+      }
+    },
+    {
+      "opponent": "Easy",
+      "games": 200,
+      "win_rate": 0.735,
+      "ci_low": 0.6698229773344888,
+      "ci_high": 0.7913193998839003,
+      "aborted": 0,
+      "avg_turns": 12.94,
+      "seconds": 591,
+      "calibration": {
+        "n": 16406,
+        "brier": 0.2050541994601582,
+        "log_loss": 0.9786736450704892,
+        "ece": 0.1819636239239425,
+        "base_rate_brier": 0.17852867389182714,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 3692,
+            "predicted": 0.016,
+            "actual": 0.466
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 509,
+            "predicted": 0.146,
+            "actual": 0.609
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 378,
+            "predicted": 0.25,
+            "actual": 0.651
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 386,
+            "predicted": 0.349,
+            "actual": 0.635
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 395,
+            "predicted": 0.45,
+            "actual": 0.689
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 432,
+            "predicted": 0.552,
+            "actual": 0.72
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 566,
+            "predicted": 0.649,
+            "actual": 0.749
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 618,
+            "predicted": 0.752,
+            "actual": 0.757
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 894,
+            "predicted": 0.852,
+            "actual": 0.781
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 8536,
+            "predicted": 0.987,
+            "actual": 0.925
+          }
+        ]
+      },
+      "calibration_per_turn": {
+        "n": 1755,
+        "brier": 0.21554560522716687,
+        "log_loss": 0.889834680240287,
+        "ece": 0.16786273751697595,
+        "base_rate_brier": 0.21432098765432098,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 407,
+            "predicted": 0.019,
+            "actual": 0.373
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 72,
+            "predicted": 0.148,
+            "actual": 0.403
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 50,
+            "predicted": 0.256,
+            "actual": 0.66
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 64,
+            "predicted": 0.353,
+            "actual": 0.672
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 86,
+            "predicted": 0.452,
+            "actual": 0.558
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 126,
+            "predicted": 0.553,
+            "actual": 0.738
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 140,
+            "predicted": 0.65,
+            "actual": 0.736
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 138,
+            "predicted": 0.751,
+            "actual": 0.79
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 141,
+            "predicted": 0.847,
+            "actual": 0.851
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 531,
+            "predicted": 0.98,
+            "actual": 0.902
+          }
+        ]
+      }
+    }
+  ]
+}
