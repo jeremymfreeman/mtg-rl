@@ -89,6 +89,31 @@ python scripts/play_games.py --games 20 --p0 random --p1 VeryEasy
 python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-Green Landfall" --deck1 "Dimir Midrange"
 ```
 
+## Training the agent (Mono-Green mirror)
+
+The agent is a small transformer (~1.2M parameters) over the cards it can see. It scores each legal action
+and predicts its P(win). Install PyTorch with CUDA first:
+`pip install torch --index-url https://download.pytorch.org/whl/cu128`.
+
+```bash
+python scripts/gen_imitation.py --games 2500 --difficulty Easy     # built-in AI vs itself -> runs/imitation/easy.pkl
+python scripts/train_imitation.py                                  # warm start -> runs/imitation/model.pt
+python scripts/train_rl.py --init runs/imitation/model.pt --hours 8   # PPO vs the built-in AI -> runs/rl/
+python scripts/train_rl.py --resume --hours 8                      # continue a run
+python scripts/evaluate.py --agent net --checkpoint runs/rl/latest.pt --games 200 --out results/final_eval.json
+python scripts/plot_results.py                                     # results/*.png
+```
+
+- **RL loop:** each iteration plays 224 games against the built-in AI, updates with PPO, and re-evaluates
+  against VeryEasy/Easy (every 5 iterations) and Medium (every 15) on fixed seeds. After three straight
+  iterations at a ≥60% win rate it moves up to the next difficulty.
+- **Reward:** game result only (+1 / −1), so the value head stays a calibrated P(win). Aborted games (e.g.
+  the agent looping) count as losses.
+- **Workers:** each loads a card database cut down to the mirror deck (`runs/cards/`). It plays identically
+  to the full database (tested) and needs ~50 MB per process instead of ~1 GB.
+- **Hidden information:** the agent only sees `Game.encode` (public zones + its own hand). The Monte Carlo
+  baseline (`--agent mc`) searches over `Game.determinize` worlds, so it doesn't peek either.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org), e.g. `feat(env): ...`, `fix(bindings): ...`,
