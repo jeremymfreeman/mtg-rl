@@ -23,6 +23,7 @@ SURFACE, TEXT, TEXT_2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 
 def style(ax, title: str, xlabel: str, ylabel: str) -> None:
     ax.set_facecolor(SURFACE)
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
     ax.set_title(title, loc="left", color=TEXT, fontsize=12, pad=12)
     ax.set_xlabel(xlabel, color=TEXT_2)
     ax.set_ylabel(ylabel, color=TEXT_2)
@@ -45,6 +46,7 @@ def learning_curve(run: Path, out: Path) -> None:
         return
     state = json.loads((run / "state.json").read_text()) if (run / "state.json").exists() else {}
     fig, ax = plt.subplots(figsize=(8, 4.5), facecolor=SURFACE)
+    end_labels = []
     for opp, color in SERIES.items():
         rows = sorted((e for e in evals if e["opponent"] == opp), key=lambda e: e["iteration"])
         if not rows:
@@ -53,8 +55,14 @@ def learning_curve(run: Path, out: Path) -> None:
         ax.fill_between(x, [e["ci_low"] for e in rows], [e["ci_high"] for e in rows], color=color, alpha=0.12,
                         linewidth=0)
         ax.plot(x, [e["win_rate"] for e in rows], color=color, linewidth=2, marker="o", markersize=5, label=opp)
-        ax.annotate(f"{opp} {rows[-1]['win_rate']:.0%}", (x[-1], rows[-1]["win_rate"]), xytext=(6, 0),
-                    textcoords="offset points", va="center", color=TEXT_2, fontsize=9)
+        end_labels.append([rows[-1]["win_rate"], x[-1], f"{opp} {rows[-1]['win_rate']:.0%}"])
+    # Direct labels at line ends, nudged apart so they don't overlap.
+    end_labels.sort()
+    for i in range(1, len(end_labels)):
+        end_labels[i][0] = max(end_labels[i][0], end_labels[i - 1][0] + 0.045)
+    for y, x_end, text in end_labels:
+        ax.annotate(text, (x_end, y), xytext=(8, 0), textcoords="offset points", va="center", color=TEXT_2,
+                    fontsize=9)
     ax.axhline(0.5, color=TEXT_2, linewidth=1, linestyle=(0, (4, 4)))
     for p in state.get("promotions", []):
         ax.axvline(p["iteration"], color=GRID, linewidth=1)
@@ -82,9 +90,10 @@ def training_curve(run: Path, out: Path) -> None:
                        label=f"vs {opp}", zorder=3)
     x = np.array([r["iteration"] for r in rows])
     y = np.array([r["win_rate"] for r in rows])
-    k = min(10, len(y))
-    smooth = np.convolve(y, np.ones(k) / k, mode="valid")
-    ax.plot(x[k - 1:], smooth, color=TEXT_2, linewidth=2, label=f"{k}-iteration mean")
+    k = 10
+    if len(y) > k:
+        smooth = np.convolve(y, np.ones(k) / k, mode="valid")
+        ax.plot(x[k - 1:], smooth, color=TEXT_2, linewidth=2, label=f"{k}-iteration mean")
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     style(ax, "Training games: win rate per PPO iteration (sampled actions)", "PPO iteration", "win rate")
