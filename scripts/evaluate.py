@@ -1,0 +1,85 @@
+"""Evaluate an agent against the built-in AI in the Mono-Green mirror.
+
+Same seeds for every agent; the agent alternates seats. Reports win rate with a 95% Wilson interval and, for
+the network, how well calibrated its P(win) predictions are.
+
+    python scripts/evaluate.py --agent net --checkpoint runs/rl/latest.pt --opponents VeryEasy Easy Medium --games 200
+    python scripts/evaluate.py --agent random --opponents VeryEasy --games 100
+    python scripts/evaluate.py --agent mc --worlds 4 --opponents VeryEasy --games 56
+    python scripts/evaluate.py --ladder --games 100      # built-in AI difficulties against each other
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import numpy as np  # noqa: E402
+
+from mtgrl.metrics import calibration, wilson  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, engine_vs_engine, make_pool, mirror_card_db, vs_engine  # noqa: E402
+
+EVAL_SEED = 70_000_000
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--agent", choices=["net", "random", "mc"], default="net")
+    ap.add_argument("--checkpoint")
+    ap.add_argument("--opponents", nargs="+", default=["VeryEasy", "Easy", "Medium"])
+    ap.add_argument("--games", type=int, default=200)
+    ap.add_argument("--sample", action="store_true", help="sample actions instead of playing greedily")
+    ap.add_argument("--worlds", type=int, default=4, help="mc: sampled worlds per action")
+    ap.add_argument("--playout-actions", type=int, default=150, help="mc: random playout length")
+    ap.add_argument("--ladder", action="store_true", help="built-in AI vs built-in AI instead")
+    ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    ap.add_argument("--out", help="write the report as JSON here")
+    args = ap.parse_args()
+
+    report = {"agent": "ladder" if args.ladder else args.agent, "checkpoint": args.checkpoint, "results": []}
+    with make_pool(args.workers, mirror_card_db()) as pool:
+        if args.ladder:
+            for i, a in enumerate(args.opponents):
+                for b in args.opponents[i + 1:]:
+                    tasks = [{"seed": EVAL_SEED + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a}
+                             for k in range(args.games)]
+                    res = list(pool.map(engine_vs_engine, tasks, chunksize=1))
+                    wins_a = sum((w == 0) if k % 2 == 0 else (w == 1) for k, (w, _) in enumerate(res))
+                    draws = sum(w is None for w, _ in res)
+                    rate, lo, hi = wilson(wins_a + 0.5 * draws, len(res))
+                    row = {"a": a, "b": b, "games": len(res), "a_win_rate": rate, "ci_low": lo, "ci_high": hi}
+                    report["results"].append(row)
+                    print(json.dumps(row), flush=True)
+        else:
+            for opp in args.opponents:
+                start = time.time()
+                tasks = [{"agent": args.agent, "checkpoint": args.checkpoint, "seed": EVAL_SEED + k,
+                          "seat": k % 2, "opponent": opp, "sample": args.sample, "worlds": args.worlds,
+                          "playout_actions": args.playout_actions} for k in range(args.games)]
+                res = list(pool.map(vs_engine, tasks, chunksize=1))
+                rate, lo, hi = wilson(sum(r.outcome for r in res), len(res))
+                row = {"opponent": opp, "games": len(res), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+                       "aborted": sum(r.aborted for r in res), "avg_turns": float(np.mean([r.turns for r in res])),
+                       "seconds": round(time.time() - start)}
+                preds = [s.value for r in res for s in r.steps]
+                if preds:
+                    outs = [r.outcome for r in res for s in r.steps]
+                    row["calibration"] = calibration(np.array(preds), np.array(outs))
+                report["results"].append(row)
+                print(json.dumps({k: v for k, v in row.items() if k != "calibration"}), flush=True)
+                if "calibration" in row:
+                    c = row["calibration"]
+                    print(f"  calibration: brier {c['brier']:.3f} (base rate {c['base_rate_brier']:.3f}), "
+                          f"ece {c['ece']:.3f}, n {c['n']}", flush=True)
+    if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.out).write_text(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
