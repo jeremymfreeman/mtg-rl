@@ -284,6 +284,7 @@ dependencies = [
  "phase-engine",
  "pyo3",
  "rand",
+ "rand_chacha",
  "serde",
  "serde_json",
 ]

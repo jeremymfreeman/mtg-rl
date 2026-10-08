@@ -21,19 +21,23 @@ use engine::game::engine::{apply_interaction, start_game};
 use engine::game::turn_control::authorized_submitter_for_player;
 use engine::game::visibility::filter_state_for_viewer;
 use engine::types::actions::GameAction;
+use engine::types::card_type::CoreType;
 use engine::types::game_state::{GameState, WaitingFor};
 use engine::types::player::PlayerId;
+use engine::types::zones::Zone;
 use phase_ai::auto_play::{run_ai_actions_bounded, AiActionsStop};
 use phase_ai::config::{
     create_config_for_players, AiConfig, AiDifficulty, Platform, ACCEPTED_DIFFICULTY_LABELS,
 };
+use phase_ai::determinize::determinize_opponents;
 use phase_ai::duel_suite::all_matchups;
 use phase_ai::duel_suite::run::resolve_matchup;
 use phase_ai::session::AiSession;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 use rand::rngs::StdRng;
-use rand::SeedableRng;
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha20Rng;
 
 const ENGINE_STACK_BYTES: usize = 64 * 1024 * 1024;
 
@@ -72,6 +76,118 @@ fn parse_difficulty(label: &str) -> PyResult<AiDifficulty> {
 
 fn to_json<T: serde::Serialize>(value: &T) -> PyResult<String> {
     serde_json::to_string(value).map_err(|e| PyRuntimeError::new_err(e.to_string()))
+}
+
+/// Per-object feature count in `Game.encode` (keep in sync with `mtgrl/features.py`).
+const OBJECT_FEATURES: usize = 25;
+
+type Encoded = (Vec<f32>, String, Vec<u64>, Vec<String>, Vec<Vec<f32>>);
+
+/// What `viewer` can see (public zones + own hand), as numbers: (globals, phase, object ids, card names,
+/// per-object features). Both libraries and the opponent's hand are left out; their sizes are in `globals`.
+fn encode_state(state: &GameState, viewer: PlayerId) -> Encoded {
+    let me = viewer;
+    let opp = state.players.iter().map(|p| p.id).find(|&id| id != me).unwrap_or(me);
+    let player = |id: PlayerId| state.players.iter().find(|p| p.id == id);
+    let (mp, op) = (player(me), player(opp));
+    let per = |f: &dyn Fn(&engine::types::player::Player) -> f32, scale: f32| {
+        [mp.map_or(0.0, f) / scale, op.map_or(0.0, f) / scale]
+    };
+    let exiled = |owner: PlayerId| {
+        state.objects.values().filter(|o| o.zone == Zone::Exile && o.owner == owner).count() as f32 / 10.0
+    };
+    let mut globals = Vec::with_capacity(17);
+    globals.extend(per(&|p| p.life as f32, 20.0));
+    globals.extend(per(&|p| p.hand.len() as f32, 7.0));
+    globals.extend(per(&|p| p.library.len() as f32, 40.0));
+    globals.extend(per(&|p| p.graveyard.len() as f32, 10.0));
+    globals.extend([exiled(me), exiled(opp)]);
+    globals.extend(per(&|p| p.poison_counters as f32, 10.0));
+    globals.extend([
+        state.turn_number as f32 / 20.0,
+        (state.active_player == me) as u8 as f32,
+        (state.priority_player == me) as u8 as f32,
+        mp.map_or(0.0, |p| p.lands_played_this_turn as f32),
+        state.stack.len() as f32 / 5.0,
+    ]);
+
+    let attacking: HashSet<_> =
+        state.combat.iter().flat_map(|c| c.attackers.iter().map(|a| a.object_id)).collect();
+    let blocking: HashSet<_> =
+        state.combat.iter().flat_map(|c| c.blocker_to_attacker.keys().copied()).collect();
+
+    let mut objects: Vec<_> = state
+        .objects
+        .values()
+        .filter(|o| match o.zone {
+            Zone::Battlefield | Zone::Graveyard | Zone::Stack | Zone::Exile => true,
+            Zone::Hand => o.owner == me,
+            Zone::Library | Zone::Command => false,
+        })
+        .collect();
+    objects.sort_by_key(|o| o.id.0);
+
+    let (mut ids, mut names, mut feats) = (Vec::new(), Vec::new(), Vec::new());
+    for o in objects {
+        let hidden = o.face_down && o.controller != me;
+        let flag = |b: bool| b as u8 as f32;
+        let has = |t: CoreType| flag(o.card_types.core_types.contains(&t));
+        let mut f = vec![0.0f32; OBJECT_FEATURES];
+        f[match o.zone {
+            Zone::Hand => 0,
+            Zone::Battlefield => 1,
+            Zone::Graveyard => 2,
+            Zone::Stack => 3,
+            _ => 4,
+        }] = 1.0;
+        f[5] = flag(o.controller == me);
+        f[6] = flag(o.tapped);
+        if !hidden {
+            f[7] = o.power.unwrap_or(0) as f32 / 5.0;
+            f[8] = o.toughness.unwrap_or(0) as f32 / 5.0;
+            f[9] = flag(o.power.is_some());
+            f[12] = o.loyalty.unwrap_or(0) as f32 / 5.0;
+            f[13] = has(CoreType::Creature);
+            f[14] = has(CoreType::Land);
+            f[15] = has(CoreType::Artifact);
+            f[16] = has(CoreType::Enchantment);
+            f[17] = (has(CoreType::Instant) + has(CoreType::Sorcery)).min(1.0);
+            f[18] = has(CoreType::Planeswalker);
+            f[19] = o.mana_cost.mana_value() as f32 / 5.0;
+        }
+        f[10] = o.damage_marked as f32 / 5.0;
+        f[11] = o.counters.values().sum::<u32>() as f32 / 5.0;
+        f[20] = flag(o.summoning_sick);
+        f[21] = flag(attacking.contains(&o.id));
+        f[22] = flag(blocking.contains(&o.id));
+        f[23] = flag(o.attached_to.is_some());
+        f[24] = flag(o.owner == me);
+        ids.push(o.id.0);
+        names.push(if hidden { "Face Down".to_string() } else { o.name.clone() });
+        feats.push(f);
+    }
+    (globals, format!("{:?}", state.phase), ids, names, feats)
+}
+
+/// Uniformly random legal actions (all seats) until the game ends or `max_actions` are taken.
+fn random_playout(state: &mut GameState, rng: &mut StdRng, max_actions: usize) {
+    for _ in 0..max_actions {
+        if matches!(state.waiting_for, WaitingFor::GameOver { .. }) {
+            return;
+        }
+        let Some(&owner) = state.waiting_for.acting_players().first() else { return };
+        let actor = authorized_submitter_for_player(state, owner);
+        let mut actions = legal_actions(state);
+        loop {
+            if actions.is_empty() {
+                return; // nothing the engine accepts: stalled
+            }
+            let action = actions.swap_remove(rng.random_range(0..actions.len()));
+            if apply_interaction(state, actor, owner, action).is_ok() {
+                break;
+            }
+        }
+    }
 }
 
 /// The card database (`card-data.json`). Loading takes a few seconds; share one across games.
@@ -316,6 +432,54 @@ impl Game {
             ai_configs: self.ai_configs.clone(),
             cached_actions: self.cached_actions.clone(),
         }
+    }
+
+    /// Compact encoding of what `player` can see: (globals, phase, object ids, card names, object features).
+    /// Much cheaper than `observation_json`. Layout documented in `mtgrl/features.py`.
+    fn encode(&self, player: u8) -> Encoded {
+        encode_state(&self.state, PlayerId(player))
+    }
+
+    /// Card names for object ids that the pending decision offers to the acting player (e.g. library cards
+    /// in a search), which `encode` leaves out. Ids not referenced by a current legal action return None,
+    /// so this can't be used to peek at hidden cards.
+    fn offered_names(&mut self, ids: Vec<u64>) -> PyResult<Vec<Option<String>>> {
+        if self.cached_actions.is_none() {
+            self.legal_actions()?;
+        }
+        let offered = to_json(self.cached_actions.as_ref().unwrap())?;
+        Ok(ids
+            .into_iter()
+            .map(|id| {
+                let referenced = offered.contains(&format!("{id},"))
+                    || offered.contains(&format!("{id}]"))
+                    || offered.contains(&format!(":{id}}}"));
+                let obj = self.state.objects.get(&engine::types::identifiers::ObjectId(id));
+                obj.filter(|_| referenced).map(|o| o.name.clone())
+            })
+            .collect())
+    }
+
+    /// A copy in which the opponent's unknown hidden cards (hand + library) are resampled from their decklist,
+    /// keeping revealed cards and zone sizes (phase-ai's determinization). Search on these, not on `copy()`.
+    fn determinize(&self, player: u8, seed: u64) -> PyResult<Self> {
+        let state = &self.state;
+        let sampled = big_stack(move || {
+            determinize_opponents(state, PlayerId(player), &mut ChaCha20Rng::seed_from_u64(seed))
+        })?;
+        let mut copy = self.copy();
+        copy.state = sampled;
+        copy.cached_actions = None;
+        Ok(copy)
+    }
+
+    /// Play uniformly random legal actions in place, for every seat, until the game ends. Returns the winner.
+    #[pyo3(signature = (seed, max_actions = 20000))]
+    fn random_playout(&mut self, seed: u64, max_actions: usize) -> PyResult<Option<u8>> {
+        let state = &mut self.state;
+        big_stack(move || random_playout(state, &mut StdRng::seed_from_u64(seed), max_actions))?;
+        self.cached_actions = None;
+        Ok(self.winner())
     }
 
     /// Reseed the AI's random choices (e.g. for different rollouts from the same copy).
