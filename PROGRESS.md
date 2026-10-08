@@ -2,12 +2,57 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Current status (2026-10-01): Week 2 Python bridge working
+## Where we are (2026-10-08)
 
-The Python bridge exists and works. `mtgrl_engine` (PyO3) exposes the engine. On top of it are the `mtgrl`
-helpers, random and engine-AI agents, and a Gymnasium env. Random vs random, random vs the phase-rs AI, and
-real Standard meta decks all play to completion from Python (9 pytest tests pass). The project was also set
-up from scratch on a second Windows machine (see "Second machine setup").
+Weeks 1–2 done. The engine runs natively, from Python, and in the browser.
+- **CLI sim:** `scripts/run_duel.sh` (AI vs AI, ~1 s per VeryEasy game).
+- **Python:** `mtgrl_engine` bindings + `mtgrl` package (agents, Gymnasium env). 9 tests pass. Random vs random
+  ~90 games/min on one core; hidden info is hidden in observations.
+- **Browser UI:** `scripts/run_ui.sh` → http://localhost:5173 (one-time `scripts/setup_ui.sh`).
+- **Not started:** search agents, the model, training, evaluation harness.
+
+## How to resume
+
+```bash
+cd /b/Repos/mtg-rl && source .venv/Scripts/activate
+pytest tests                                   # bindings + env still work
+scripts/run_duel.sh --verbose --seed 42        # Green wins on turn 16
+git config core.hooksPath .githooks            # once per clone: enforces conventional commits
+```
+
+Rebuild only if needed: `cd bindings && maturin develop --profile server-release` (after editing
+`bindings/src/lib.rs`), `scripts/build_engine.sh` (after moving the engine pin).
+
+## Next steps
+
+Agent design: at each decision, sample the opponent's hidden cards (determinization), run tree search on each
+sample guided by a policy/value network, play the most-visited move, report its win %. Reward is +1 win / −1
+loss only, so the win % stays calibrated.
+
+1. **Speed.** Parallel game runner (one process per core, one `CardDb` each). Build the state/action features
+   in Rust instead of passing ~125 KB of JSON per step. Measure `apply` / `copy` cost.
+2. **Evaluation harness.** Win rate vs engine AI VeryEasy..VeryHard (~400 games each, paired seeds, seats
+   swapped, with confidence intervals). Calibration: Brier score, log-loss, reliability chart. Matchup table
+   for the 7 supported decks.
+3. **Baselines, no learning.** (A) flat Monte Carlo with rollouts, (B) A + determinization, (C) ISMCTS.
+   phase-rs's evaluator (`data/learned-weights.json`) can cut rollouts short.
+4. **Model.** Install torch. Small transformer over the visible cards (one learned embedding per card name,
+   ~1–3M params). Policy head scores each legal action (variable count, replaces the fixed 256-slot mask);
+   value head outputs P(win).
+5. **Imitation bootstrap.** ~50k engine-AI games (Medium/Hard, all deck pairs). Targets: the AI's move and the
+   game result.
+6. **Search + network, then self-play.** (D) ISMCTS guided by the network; (E) self-play where search visit
+   counts become the policy targets.
+
+Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.
+
+Open decisions:
+- Start with one mirror match (e.g. Mono-Green vs Mono-Green) before all 7 decks? Recommended.
+- Does the course require an RL component? If yes, step 6 (self-play) is required, not a stretch goal.
+
+Housekeeping: add `jeremymatthew.freeman@calbaptist.edu` to the GitHub account so commits link to the profile.
+Commits use [Conventional Commits](https://www.conventionalcommits.org) (`feat`, `fix`, `docs`, `build`,
+`chore`, ...), enforced by `.githooks/commit-msg`.
 
 ## Week 2 results
 
@@ -156,19 +201,3 @@ The 7 fully supported decks cover the "6-8 real Standard decks" in the Week 3 pl
   `crates/engine/data/mtgjson-vintage`) from the newest MTGJSON. That leaves the submodule modified and
   makes cargo rebuild the engine (~40 min). `scripts/build_engine.sh` now restores the pinned versions after
   generating card data.
-
-## Next steps
-
-### Week 3: Standard decks + baselines
-- Run the 7 fully supported meta decks against each other with the engine AI (VeryEasy..Hard) through
-  `scripts/play_games.py`; record the matchup table and per-difficulty strength of the benchmark opponents.
-- Parallel game runner (multiprocessing, one `CardDb` per worker) for large evaluation batches.
-- Flat Monte Carlo baseline using `Game.copy()` + random or VeryEasy rollouts. Note that `copy()` holds full
-  hidden state; determinization (sampling opponent hand/library from what seat 0 can see) is the next step.
-- Replace the placeholder 20-number feature vector in `mtgrl/env.py` with a real board/card encoding.
-- Install torch (`pip install -r requirements.txt`) once a model is needed; it was left out for now
-  (disk is tight on the second machine).
-
-### Housekeeping
-- The commits so far use `jeremymatthew.freeman@calbaptist.edu`. Add that email to the GitHub account or set a
-  different one for this repo (`git config user.email ...`).
