@@ -1,0 +1,157 @@
+{
+  "agent": "net",
+  "checkpoint": "runs/snapshots/rl_snapshot.pt",
+  "seed": 70000000,
+  "results": [
+    {
+      "opponent": "Easy",
+      "deck": "Azorius Control",
+      "games": 157,
+      "failed": 3,
+      "win_rate": 0.2229299363057325,
+      "ci_low": 0.16488434152646586,
+      "ci_high": 0.2942108179347681,
+      "aborted": 76,
+      "avg_turns": 28.802547770700638,
+      "seconds": 398,
+      "calibration": {
+        "n": 118222,
+        "brier": 0.7073491759933546,
+        "log_loss": 2.5677793568389897,
+        "ece": 0.7608673097664607,
+        "base_rate_brier": 0.06617113456905072,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 1570,
+            "predicted": 0.053,
+            "actual": 0.449
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 2768,
+            "predicted": 0.147,
+            "actual": 0.238
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 3384,
+            "predicted": 0.262,
+            "actual": 0.191
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 1366,
+            "predicted": 0.35,
+            "actual": 0.428
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 4021,
+            "predicted": 0.463,
+            "actual": 0.148
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 5747,
+            "predicted": 0.553,
+            "actual": 0.13
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 9203,
+            "predicted": 0.657,
+            "actual": 0.098
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 7636,
+            "predicted": 0.749,
+            "actual": 0.148
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 16798,
+            "predicted": 0.859,
+            "actual": 0.076
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 65729,
+            "predicted": 0.963,
+            "actual": 0.018
+          }
+        ]
+      },
+      "calibration_per_turn": {
+        "n": 3094,
+        "brier": 0.3522827913414148,
+        "log_loss": 1.010728950122472,
+        "ece": 0.3226326681766764,
+        "base_rate_brier": 0.2314850061152202,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 226,
+            "predicted": 0.051,
+            "actual": 0.389
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 210,
+            "predicted": 0.147,
+            "actual": 0.433
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 216,
+            "predicted": 0.248,
+            "actual": 0.407
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 207,
+            "predicted": 0.349,
+            "actual": 0.411
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 256,
+            "predicted": 0.453,
+            "actual": 0.301
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 384,
+            "predicted": 0.551,
+            "actual": 0.284
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 393,
+            "predicted": 0.653,
+            "actual": 0.326
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 456,
+            "predicted": 0.752,
+            "actual": 0.373
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 424,
+            "predicted": 0.849,
+            "actual": 0.415
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 322,
+            "predicted": 0.938,
+            "actual": 0.354
+          }
+        ]
+      }
+    }
+  ]
+}
