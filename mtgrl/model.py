@@ -67,7 +67,10 @@ class CardEncoder(nn.Module):
         self.id_dropout = cfg.id_dropout
 
     def forward(self, rows: torch.Tensor) -> torch.Tensor:
-        out = self.text_in(self.text[rows]) + self.rules_in(self.rules[rows]) + self.extra_in(self.extra[rows])
+        # Project the whole table once (~6k rows), then look rows up. Same result as projecting each gathered
+        # row, without materializing a [batch, cards, 1337] rules tensor (that overflowed an 8 GB GPU).
+        table = self.text_in(self.text) + self.rules_in(self.rules) + self.extra_in(self.extra)
+        out = table[rows]
         ids = self.ids(rows)
         if self.training and self.id_dropout > 0:
             ids = ids * (torch.rand(rows.shape, device=rows.device) >= self.id_dropout)[..., None]
@@ -122,6 +125,25 @@ class Scry(nn.Module):
         logits = self.policy(torch.cat([h_glob[:, None].expand_as(act), act], -1)).squeeze(-1)
         logits = logits.masked_fill(~b["act_mask"], float("-inf"))
         return logits, self.value(h_glob).squeeze(-1)
+
+
+ACTION_SLOT_BUDGET = 16384  # batch size x widest decision; keeps rare 300+-action decisions from padding a batch
+
+
+def budget_batches(items: list, decision_of=lambda item: item[0], budget: int = ACTION_SLOT_BUDGET):
+    """Split a minibatch into sub-batches whose (size x widest decision) stays under `budget`. Items are sorted
+    by width so padding is small. Use with gradient accumulation; the result equals one big batch."""
+    order = sorted(items, key=lambda it: decision_of(it).num_actions)
+    batch, widest = [], 0
+    for it in order:
+        width = max(1, decision_of(it).num_actions)
+        if batch and max(widest, width) * (len(batch) + 1) > budget:
+            yield batch
+            batch, widest = [], 0
+        batch.append(it)
+        widest = max(widest, width)
+    if batch:
+        yield batch
 
 
 def collate(decisions: list[Decision], device: str | torch.device = "cpu") -> dict[str, torch.Tensor]:

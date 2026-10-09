@@ -14,7 +14,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from mtgrl.model import collate
+from mtgrl.model import budget_batches, collate
 from mtgrl.play import GameResult
 
 
@@ -60,33 +60,36 @@ def update(model, opt, results: list[GameResult], cfg: PPOConfig, device) -> dic
         random.shuffle(items)
         for i in range(0, len(items), cfg.minibatch):
             chunk = items[i:i + cfg.minibatch]
-            b = collate([c[0] for c in chunk], device)
-            action = torch.tensor([c[1] for c in chunk], device=device)
-            old_logp = torch.tensor([c[2] for c in chunk], device=device)
-            advantage = torch.tensor([c[3] for c in chunk], device=device)
-            outcome = torch.tensor([c[4] for c in chunk], device=device, dtype=torch.float32)
-
-            logits, v = model(b)
-            logp_all = F.log_softmax(logits, -1)
-            logp = logp_all.gather(1, action[:, None]).squeeze(1)
-            ratio = torch.exp(logp - old_logp)
-            pg = -torch.min(ratio * advantage, ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * advantage).mean()
-            # Padding actions have log-prob -inf; zero them first (a torch.where after the product would still
-            # backpropagate NaN through the unselected branch).
-            probs = logp_all.exp()
-            entropy = -(probs * logp_all.masked_fill(~b["act_mask"], 0.0)).sum(-1).mean()
-            value_loss = F.binary_cross_entropy_with_logits(v, outcome)
-            loss = pg + cfg.value_coef * value_loss - cfg.entropy_coef * entropy
-
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            sums = dict.fromkeys(stats, 0.0)
+            for sub in budget_batches(chunk):  # gradient accumulation over width-bounded sub-batches
+                b = collate([c[0] for c in sub], device)
+                action = torch.tensor([c[1] for c in sub], device=device)
+                old_logp = torch.tensor([c[2] for c in sub], device=device)
+                advantage = torch.tensor([c[3] for c in sub], device=device)
+                outcome = torch.tensor([c[4] for c in sub], device=device, dtype=torch.float32)
+
+                logits, v = model(b)
+                logp_all = F.log_softmax(logits, -1)
+                logp = logp_all.gather(1, action[:, None]).squeeze(1)
+                ratio = torch.exp(logp - old_logp)
+                pg = -torch.min(ratio * advantage, ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * advantage).sum()
+                # Padding actions have log-prob -inf; zero them first (a torch.where after the product would
+                # still backpropagate NaN through the unselected branch).
+                probs = logp_all.exp()
+                entropy = -(probs * logp_all.masked_fill(~b["act_mask"], 0.0)).sum(-1).sum()
+                value_loss = F.binary_cross_entropy_with_logits(v, outcome, reduction="sum")
+                loss = (pg + cfg.value_coef * value_loss - cfg.entropy_coef * entropy) / len(chunk)
+                loss.backward()
+
+                sums["policy_loss"] += pg.item()
+                sums["value_loss"] += value_loss.item()
+                sums["entropy"] += entropy.item()
+                sums["clip_frac"] += ((ratio - 1).abs() > cfg.clip).float().sum().item()
+                sums["approx_kl"] += (old_logp - logp).sum().item()
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
             opt.step()
-
-            stats["policy_loss"].append(pg.item())
-            stats["value_loss"].append(value_loss.item())
-            stats["entropy"].append(entropy.item())
-            stats["clip_frac"].append(((ratio - 1).abs() > cfg.clip).float().mean().item())
-            stats["approx_kl"].append((old_logp - logp).mean().item())
+            for k, total in sums.items():
+                stats[k].append(total / len(chunk))
     model.eval()
     return {k: float(np.mean(v)) for k, v in stats.items()} | {"decisions": len(items)}

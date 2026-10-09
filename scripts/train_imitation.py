@@ -20,7 +20,7 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 
 from mtgrl.metrics import calibration  # noqa: E402
-from mtgrl.model import ModelConfig, Scry, collate, save  # noqa: E402
+from mtgrl.model import ModelConfig, Scry, budget_batches, collate, save  # noqa: E402
 
 
 def batches(items, size, shuffle, rng):
@@ -35,7 +35,7 @@ def batches(items, size, shuffle, rng):
 def evaluate(model, items, device, size=1024):
     model.eval()
     correct, preds, outcomes, loss = 0, [], [], 0.0
-    for chunk in batches(items, size, False, None):
+    for chunk in budget_batches(items):
         b = collate([d for d, _, _ in chunk], device)
         target = torch.tensor([a for _, a, _ in chunk], device=device)
         logits, v = model(b)
@@ -92,13 +92,15 @@ def main() -> None:
     for epoch in range(1, args.epochs + 1):
         start = time.time()
         for chunk in batches(train, args.batch, True, rng):
-            b = collate([d for d, _, _ in chunk], device)
-            target = torch.tensor([a for _, a, _ in chunk], device=device)
-            outcome = torch.tensor([o for _, _, o in chunk], device=device, dtype=torch.float32)
-            logits, v = model(b)
-            loss = F.cross_entropy(logits, target) + args.value_weight * F.binary_cross_entropy_with_logits(v, outcome)
             opt.zero_grad(set_to_none=True)
-            loss.backward()
+            for sub in budget_batches(chunk):  # gradient accumulation over width-bounded sub-batches
+                b = collate([d for d, _, _ in sub], device)
+                target = torch.tensor([a for _, a, _ in sub], device=device)
+                outcome = torch.tensor([o for _, _, o in sub], device=device, dtype=torch.float32)
+                logits, v = model(b)
+                loss = (F.cross_entropy(logits, target, reduction="sum") + args.value_weight
+                        * F.binary_cross_entropy_with_logits(v, outcome, reduction="sum")) / len(chunk)
+                loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             sched.step()
