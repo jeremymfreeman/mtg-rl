@@ -2,7 +2,50 @@
 
 Tracks where the project is against the 10-week plan in the proposal. Newest status at the top.
 
-## Where we are (2026-10-08): Scry beating the built-in AI
+## Where we are (2026-10-08): card vectors, and playing decks Scry never saw
+
+**Goal:** train on some cards and have Scry play well with cards it never trained on.
+
+**Card vectors** (`scripts/build_card_vectors.py` -> `data/card_vectors.npz`, 4 MB, committed). One row for each
+of the 5,429 Standard-legal card faces and 688 token types:
+- **Text:** Qwen3-Embedding-8B (best open embedding model that runs locally; full bf16, partly offloaded to
+  RAM) embeds a gameplay description of the card: type line, cost, colors, P/T, rules text with its own name
+  replaced by "this card", and an instruction to embed by gameplay role. PCA to 256 dims over the Standard pool
+  (keeps 93.6% of the variance). Nearest neighbors are functional: Sazh's Chocobo -> Bristly Bill (both landfall
+  +1/+1 counters); Surrak -> Gnarlback Rhino (trample, draw when targeted); Burst Lightning -> Shock, Sear.
+- **Exact rules:** a multi-hot over 1,337 tokens from the engine's parsed rules (keywords, trigger modes, effect
+  / cost / target types, counter types, mana produced).
+- **Extras:** colors, legendary, token.
+
+Scry's card encoder (`mtgrl/model.py`, `card_features="vectors"`) projects text + rules + extras, plus a per-card
+ID embedding that starts at zero and is dropped half the time in training. A card Scry never trained on gets
+exactly its description. Old checkpoints load in the previous hashed-name mode.
+
+**Generalization experiment.** Imitation-trained on 5 decks (Izzet Spellementals, Dimir Midrange, Boros
+Dragons, Dimir Excruciator, Mardu Discard; 2,988 Easy-vs-Easy games, 315k decisions). Evaluated vs the Easy AI
+in the mirror of 2 decks it never saw (160 games each, same seeds for every agent, 95% CI):
+
+| Agent | Mono-Green Landfall (1 card shared with training) | Azorius Control (4 shared) |
+|---|---|---|
+| Random legal moves | 5.0% (3–10) | 30.6% (24–38) |
+| Scry trained only on Mono-Green (specialist) | 73.5% (its own deck) | 22.3% (16–29), 76 of 157 games stuck in loops |
+| Scry, card names only (5 decks) | 14.4% (10–21) | 51.0% (43–59) |
+| **Scry, card vectors (5 decks)** | **30.6% (24–38)** | **47.5% (40–55)** |
+
+Card vectors double the win rate on the deck with nothing familiar (CIs don't overlap). Where a few cards are
+shared (Azorius), both play at about the AI's level. Results: `results/heldout_*.json`.
+
+**RL on the 5 training decks, evaluated on the held-out ones** is running (`runs/multi5/rl_vectors`, pid in
+`runs/logs/rl-multi5.pid`, until ~04:40 on 2026-10-09): does playing the AI on other decks keep improving play on
+decks it never saw? Plot it with
+`python scripts/plot_results.py --run runs/multi5/rl_vectors --prefix multi5_ --held-out "Mono-Green Landfall" "Azorius Control"`.
+
+**Engine issues found with more decks** (all handled): some games make the engine panic or loop forever inside
+one call (~0.4% of games); games now run with a per-game timeout (pebble pool kills and replaces the worker)
+and engine failures are dropped instead of scored. Some decisions have 300+ legal actions (combinatorial
+attacks/blocks), so batches are split by width (training step 1,070 ms -> 78 ms).
+
+## Mono-Green mirror results (2026-10-08)
 
 Weeks 1–2 (engine, Python bridge) plus the learning pipeline are done. The agent learns the **Mono-Green
 Landfall mirror** by playing phase-rs's built-in AI over and over, and it improves against every difficulty
@@ -32,8 +75,8 @@ VeryEasy/Easy on separate seeds). The value head ranks positions well but is ~5�
 Plots: `results/learning_curve.png`, `results/training_win_rate.png`, `results/calibration.png`. Raw numbers:
 `results/rl_evals.jsonl`, `results/rl_metrics.jsonl`, `results/*.json`.
 
-The RL run (`runs/rl/`) keeps going until about 22:45 on 2026-10-08 (10 hours from 12:44). It moves to Medium, then Hard,
-after three straight iterations at a ≥60% training win rate.
+That RL run (`runs/rl/`) reached Hard at iteration 19 and is paused at iteration 20 to free the machine for
+the card-vector work; `python scripts/train_rl.py --resume --hours 8` continues it.
 
 ## How the agent works
 
@@ -54,13 +97,16 @@ after three straight iterations at a ≥60% training win rate.
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                          # 16 tests: bindings, env, encoder, model, PPO, subset DB
-tail -f runs/logs/rl.log                              # watch the RL run, if it's still going
-python scripts/train_rl.py --resume --hours 8         # continue RL from runs/rl/latest.pt
+pytest tests                                          # 18 tests: bindings, env, encoder, model, PPO, card vectors
+tail -f runs/logs/rl-multi5.log                       # watch the multi-deck RL run, if it's still going
+python scripts/train_rl.py --out runs/multi5/rl_vectors --resume --hours 8 \
+    --decks "Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard" \
+    --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy --eval-games 100
+python scripts/train_rl.py --resume --hours 8         # continue the Mono-Green run (runs/rl)
 python scripts/plot_results.py                        # refresh results/*.png from runs/rl
 ```
 
-Stop the run with `taskkill /T /F /PID <pid in runs/logs/rl.pid>`. Use `/T`: the venv's `python.exe` is a
+Stop a run with `taskkill /T /F /PID <pid in runs/logs/rl.pid or rl-multi5.pid>`. Use `/T`: the venv's `python.exe` is a
 launcher, and killing only its PID leaves the 14 workers running.
 
 Runs, data and checkpoints live in `runs/` (gitignored): `runs/imitation/` (data 1.4 GB, model),
@@ -68,18 +114,18 @@ Runs, data and checkpoints live in `runs/` (gitignored): `runs/imitation/` (data
 
 ## Next steps
 
-1. **Let RL reach Hard and train there.** Check `results/learning_curve.png`; if the Hard win rate plateaus,
-   try a lower learning rate or more games per iteration. A game against Hard costs ~10× one against Easy.
-2. **Search on top of the network** (stage D): determinized lookahead/ISMCTS using the policy as a prior and
-   the value head instead of random playouts. Engine steps cost ~10 ms each, so search budgets stay small; the
-   learned value is what makes search affordable.
-3. **Calibration at the source:** Platt scaling fixes the reported win % after the fact. To fix the value head
-   itself, cut the overfitting: each game gives ~100 decisions with the same outcome, and the value head is
-   trained on all of them for 3 epochs. Try training value on a random subset of decisions per game, a lower
-   value weight, or a TD(λ) target; re-check with `scripts/calibrate.py`.
-4. **More decks:** add the other 6 fully supported meta decks (start with mirrors, then cross-matchups). Each
-   needs its own subset card database (`write_subset_db`).
-5. **VeryHard** as a final benchmark, and a held-out-deck generalization test.
+1. **Read the held-out RL curve** (`runs/multi5/rl_vectors`). If held-out decks improve along with the training
+   decks, that's the main result for the report. Then run the same RL with `--card-features hash` (names only)
+   as the control: train it with `scripts/train_imitation.py --card-features hash` first.
+2. **More training decks.** Generalization should grow with the number of different cards Scry trains on. The
+   7 MTGGoldfish decks are what's bundled; more Standard decklists (other feeds, or decks built from the
+   Standard pool) would give far more card variety. Each new deck needs to be fully supported (`deck_gaps`).
+3. **Value calibration at the source.** The value head memorizes games (validation value Brier gets worse after
+   one epoch); imitation now keeps the best epoch. Next: train value on a few decisions per game, or a TD(λ)
+   target, then re-check with `scripts/calibrate.py` (Platt scaling already fixes the reported win %).
+4. **Search on top of the network** (determinized lookahead/ISMCTS with the policy as prior and value as
+   evaluator). Engine steps cost ~10 ms, so the learned value is what makes search affordable.
+5. **Hard / VeryHard** on held-out decks as the final benchmark.
 
 Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.
 Memory note: Windows commit space runs out with 14 workers on the full card database; the subset database
