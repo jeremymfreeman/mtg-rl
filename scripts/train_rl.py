@@ -28,22 +28,23 @@ import torch  # noqa: E402
 from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.model import load, save  # noqa: E402
 from mtgrl.ppo import PPOConfig, update  # noqa: E402
-from mtgrl.workers import DEFAULT_WORKERS, make_pool, mirror_card_db, vs_engine  # noqa: E402
+from mtgrl.play import MIRROR_DECK, deck_pair  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, make_pool, subset_card_db, vs_engine  # noqa: E402
 
 LADDER = ["VeryEasy", "Easy", "Medium", "Hard"]
 EVAL_SEED = 50_000_000
 
 
-def evaluate(pool, checkpoint: str, opponent: str, games: int) -> dict:
+def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRROR_DECK) -> dict:
     tasks = [{"agent": "net", "checkpoint": checkpoint, "seed": EVAL_SEED + i, "seat": i % 2,
-              "opponent": opponent, "sample": False} for i in range(games)]
+              "opponent": opponent, "sample": False, "decks": [deck, deck]} for i in range(games)]
     results = list(pool.map(vs_engine, tasks, chunksize=1))
     wins = sum(r.outcome for r in results)
     rate, lo, hi = wilson(wins, len(results))
     preds = [s.value for r in results for s in r.steps]
     outs = [r.outcome for r in results for s in r.steps]
     cal = calibration(np.array(preds), np.array(outs)) if preds else {}
-    return {"opponent": opponent, "games": len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+    return {"opponent": opponent, "deck": deck, "games": len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
             "aborted": sum(r.aborted for r in results), "avg_turns": float(np.mean([r.turns for r in results])),
             "brier": cal.get("brier"), "ece": cal.get("ece")}
 
@@ -62,6 +63,10 @@ def main() -> None:
                     help="iterations between evals against Medium/Hard (their games are ~5x slower)")
     ap.add_argument("--eval-games", type=int, default=140)
     ap.add_argument("--eval-opponents", nargs="+", default=["VeryEasy", "Easy", "Medium"])
+    ap.add_argument("--decks", nargs="+", default=[MIRROR_DECK],
+                    help="training deck pool; each game pairs two decks from it at random")
+    ap.add_argument("--eval-decks", nargs="+", default=None,
+                    help="evaluate in the mirror of each of these decks (default: the training decks)")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     ap.add_argument("--lr", type=float, default=1e-4)
     args = ap.parse_args()
@@ -87,12 +92,13 @@ def main() -> None:
     if args.resume and (out / "optimizer.pt").exists():
         opt.load_state_dict(torch.load(out / "optimizer.pt", map_location=device))
 
+    eval_decks = args.eval_decks or args.decks
     deadline = time.time() + args.hours * 3600
-    with make_pool(args.workers, mirror_card_db()) as pool, \
+    with make_pool(args.workers, subset_card_db(args.decks + eval_decks)) as pool, \
             open(out / "metrics.jsonl", "a") as metrics, open(out / "evals.jsonl", "a") as evals:
         if state["iteration"] == 0 and not state.get("initial_eval_done"):
-            for opp in args.eval_opponents:
-                e = evaluate(pool, str(latest), opp, args.eval_games) | {"iteration": 0}
+            for opp, deck in [(o, d) for d in eval_decks for o in args.eval_opponents]:
+                e = evaluate(pool, str(latest), opp, args.eval_games, deck) | {"iteration": 0}
                 evals.write(json.dumps(e) + "\n")
                 evals.flush()
                 print("eval", e, flush=True)
@@ -103,7 +109,8 @@ def main() -> None:
             t0 = time.time()
             opponent = LADDER[state["level"]]
             tasks = [{"agent": "net", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
-                      "opponent": opponent, "sample": True, "keep_steps": True}
+                      "opponent": opponent, "sample": True, "keep_steps": True,
+                      "decks": deck_pair(state["seed"] + i, args.decks)}
                      for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
             results = list(pool.map(vs_engine, tasks, chunksize=1))
@@ -142,10 +149,10 @@ def main() -> None:
                 print(f"promoted to {LADDER[state['level']]} at iteration {it}", flush=True)
 
             if it % args.eval_every == 0:
-                for opp in args.eval_opponents:
+                for opp, deck in [(o, d) for d in eval_decks for o in args.eval_opponents]:
                     if opp in ("Medium", "Hard") and it % args.slow_eval_every:
                         continue
-                    e = evaluate(pool, str(latest), opp, args.eval_games) | {"iteration": it}
+                    e = evaluate(pool, str(latest), opp, args.eval_games, deck) | {"iteration": it}
                     evals.write(json.dumps(e) + "\n")
                     evals.flush()
                     print("eval", e, flush=True)

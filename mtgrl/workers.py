@@ -40,15 +40,33 @@ def _model(path: str):
     return _models[path][1]
 
 
-def mirror_card_db() -> str:
-    """Path to a card-data.json with only the mirror deck's cards (built on first use)."""
+def subset_card_db(decks) -> str:
+    """Path to a card-data.json with only these decks' cards (built on first use, cached under runs/cards/)."""
+    import hashlib
+
     from mtgrl.engine import REPO_ROOT, meta_decks, write_subset_db
+
+    names = sorted(set(decks))
+    key = hashlib.sha1("|".join(names).encode()).hexdigest()[:10]
+    path = REPO_ROOT / "runs" / "cards" / key / "card-data.json"
+    if not path.exists():
+        all_decks = meta_decks()
+        write_subset_db({c for d in names for c in all_decks[d]}, path)
+        (path.parent / "decks.txt").write_text("\n".join(names))
+    return str(path)
+
+
+def mirror_card_db() -> str:
+    """Card database for the Mono-Green mirror."""
     from mtgrl.play import MIRROR_DECK
 
-    path = REPO_ROOT / "runs" / "cards" / "card-data.json"
-    if not path.exists():
-        write_subset_db(set(meta_decks()[MIRROR_DECK]), path)
-    return str(path)
+    return subset_card_db([MIRROR_DECK])
+
+
+def _game(task: dict):
+    from mtgrl.play import MIRROR_DECK, deck_game
+
+    return deck_game(task["seed"], *task.get("decks", [MIRROR_DECK, MIRROR_DECK]))
 
 
 def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> ProcessPoolExecutor:
@@ -59,7 +77,7 @@ def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> Pro
 
 def vs_engine(task: dict):
     """task: agent ("net" | "random" | "mc"), checkpoint, seed, seat, opponent, sample, keep_steps, mc options."""
-    from mtgrl.play import flat_mc_policy, mirror_game, net_policy, play_vs_engine, random_policy
+    from mtgrl.play import flat_mc_policy, net_policy, play_vs_engine, random_policy
 
     rng = random.Random(task["seed"] * 7919 + 1)
     kind = task.get("agent", "net")
@@ -69,7 +87,8 @@ def vs_engine(task: dict):
         policy = flat_mc_policy(task.get("worlds", 4), task.get("playout_actions", 150), rng)
     else:
         policy = random_policy(rng)
-    result = play_vs_engine(mirror_game(task["seed"]), policy, task["seat"], task["opponent"], task["seed"])
+    result = play_vs_engine(_game(task), policy, task["seat"], task["opponent"], task["seed"])
+    result.decks = task.get("decks")
     if not task.get("keep_steps", False):
         for s in result.steps:  # keep predicted values (for calibration), drop the model inputs
             s.decision = None
@@ -78,9 +97,7 @@ def vs_engine(task: dict):
 
 def engine_vs_engine(task: dict):
     """Built-in AI vs built-in AI (difficulties p0, p1). Returns (winner, turns)."""
-    from mtgrl.play import mirror_game
-
-    game = mirror_game(task["seed"])
+    game = _game(task)
     for _ in range(200):
         if game.is_terminal() or game.turn() > 60:
             break
@@ -96,9 +113,9 @@ def engine_vs_engine(task: dict):
 
 def teacher(task: dict):
     """Imitation data from one engine-vs-engine game: [(decision, chosen index, outcome for that seat)]."""
-    from mtgrl.play import mirror_game, teacher_game
+    from mtgrl.play import teacher_game
 
-    samples, winner = teacher_game(mirror_game(task["seed"]), task["difficulty"])
+    samples, winner = teacher_game(_game(task), task["difficulty"])
     out = []
     for seat, decision, idx in samples:
         outcome = 0.5 if winner is None else float(winner == seat)

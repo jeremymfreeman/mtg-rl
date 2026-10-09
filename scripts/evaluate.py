@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import numpy as np  # noqa: E402
 
 from mtgrl.metrics import calibration, wilson  # noqa: E402
-from mtgrl.workers import DEFAULT_WORKERS, engine_vs_engine, make_pool, mirror_card_db, vs_engine  # noqa: E402
+from mtgrl.play import MIRROR_DECK  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, engine_vs_engine, make_pool, subset_card_db, vs_engine  # noqa: E402
 
 EVAL_SEED = 70_000_000
 
@@ -38,6 +39,7 @@ def main() -> None:
     ap.add_argument("--playout-actions", type=int, default=150, help="mc: random playout length")
     ap.add_argument("--ladder", action="store_true", help="built-in AI vs built-in AI instead")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
+    ap.add_argument("--decks", nargs="+", default=[MIRROR_DECK], help="evaluate in the mirror of each deck")
     ap.add_argument("--seed", type=int, default=EVAL_SEED, help="first game seed (use another range for held-out sets)")
     ap.add_argument("--out", help="write the report as JSON here (raw predictions go next to it as .npz)")
     args = ap.parse_args()
@@ -45,12 +47,12 @@ def main() -> None:
     report = {"agent": "ladder" if args.ladder else args.agent, "checkpoint": args.checkpoint, "seed": args.seed,
               "results": []}
     raw = {}
-    with make_pool(args.workers, mirror_card_db()) as pool:
+    with make_pool(args.workers, subset_card_db(args.decks)) as pool:
         if args.ladder:
             for i, a in enumerate(args.opponents):
                 for b in args.opponents[i + 1:]:
-                    tasks = [{"seed": args.seed + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a}
-                             for k in range(args.games)]
+                    tasks = [{"seed": args.seed + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a,
+                              "decks": [args.decks[k % len(args.decks)]] * 2} for k in range(args.games)]
                     res = list(pool.map(engine_vs_engine, tasks, chunksize=1))
                     wins_a = sum((w == 0) if k % 2 == 0 else (w == 1) for k, (w, _) in enumerate(res))
                     draws = sum(w is None for w, _ in res)
@@ -59,14 +61,15 @@ def main() -> None:
                     report["results"].append(row)
                     print(json.dumps(row), flush=True)
         else:
-            for opp in args.opponents:
+            for opp, deck in [(o, d) for d in args.decks for o in args.opponents]:
                 start = time.time()
                 tasks = [{"agent": args.agent, "checkpoint": args.checkpoint, "seed": args.seed + k,
                           "seat": k % 2, "opponent": opp, "sample": args.sample, "worlds": args.worlds,
-                          "playout_actions": args.playout_actions} for k in range(args.games)]
+                          "playout_actions": args.playout_actions, "decks": [deck, deck]}
+                         for k in range(args.games)]
                 res = list(pool.map(vs_engine, tasks, chunksize=1))
                 rate, lo, hi = wilson(sum(r.outcome for r in res), len(res))
-                row = {"opponent": opp, "games": len(res), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+                row = {"opponent": opp, "deck": deck, "games": len(res), "win_rate": rate, "ci_low": lo, "ci_high": hi,
                        "aborted": sum(r.aborted for r in res), "avg_turns": float(np.mean([r.turns for r in res])),
                        "seconds": round(time.time() - start)}
                 preds = [s.value for r in res for s in r.steps]
@@ -77,7 +80,7 @@ def main() -> None:
                     firsts = [(s.value, r.outcome) for r in res
                               for i, s in enumerate(r.steps) if i == 0 or r.steps[i - 1].turn != s.turn]
                     row["calibration_per_turn"] = calibration(*map(np.array, zip(*firsts)))
-                    raw[opp] = np.array([(g, s.turn, s.value, r.outcome) for g, r in enumerate(res) for s in r.steps])
+                    raw[f"{deck}|{opp}"] = np.array([(g, s.turn, s.value, r.outcome) for g, r in enumerate(res) for s in r.steps])
                 report["results"].append(row)
                 print(json.dumps({k: v for k, v in row.items() if k != "calibration"}), flush=True)
                 if "calibration" in row:

@@ -22,9 +22,20 @@ MAX_AGENT_DECISIONS = 1500  # normal games need a few hundred; more means the ag
 MAX_TURNS = 60
 
 
+def deck_game(seed: int, deck0: str = MIRROR_DECK, deck1: str | None = None) -> Game:
+    """A game between two MTGGoldfish Standard decks (by name); deck1 defaults to a mirror."""
+    decks = meta_decks()
+    return new_game(decks[deck0], decks[deck1 or deck0], seed=seed)
+
+
 def mirror_game(seed: int, deck: str = MIRROR_DECK) -> Game:
-    cards = meta_decks()[deck]
-    return new_game(cards, cards, seed=seed)
+    return deck_game(seed, deck, deck)
+
+
+def deck_pair(seed: int, decks: list[str]) -> list[str]:
+    """Seeded random pairing (mirrors included) from a deck pool."""
+    rng = random.Random(seed)
+    return [rng.choice(decks), rng.choice(decks)]
 
 
 @dataclass
@@ -45,6 +56,7 @@ class GameResult:
     turns: int
     aborted: bool = False
     steps: list[Step] = field(default_factory=list)
+    decks: list[str] | None = None  # [seat 0 deck, seat 1 deck]
 
     @property
     def outcome(self) -> float:
