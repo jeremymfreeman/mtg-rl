@@ -46,7 +46,7 @@ def evaluate(model, items, device, size=1024):
     model.train()
     cal = calibration(np.array(preds), np.array(outcomes))
     return {"policy_loss": loss / len(items), "top1": correct / len(items), "value_brier": cal["brier"],
-            "value_ece": cal["ece"]}
+            "value_log_loss": cal["log_loss"], "value_ece": cal["ece"]}
 
 
 def main() -> None:
@@ -87,8 +87,12 @@ def main() -> None:
     steps = args.epochs * ((len(train) + args.batch - 1) // args.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
 
+    def score(row):  # validation loss of the training objective, on held-out games
+        return row["policy_loss"] + args.value_weight * row["value_log_loss"]
+
     history = [{"epoch": 0, **evaluate(model, val, device)}]
     print(history[-1], flush=True)
+    best_epoch, best_state = 0, None
     for epoch in range(1, args.epochs + 1):
         start = time.time()
         for chunk in batches(train, args.batch, True, rng):
@@ -106,10 +110,16 @@ def main() -> None:
             sched.step()
         history.append({"epoch": epoch, "seconds": round(time.time() - start), **evaluate(model, val, device)})
         print(history[-1], flush=True)
+        # Keep the best epoch, not the last: the value head starts memorizing training games' outcomes.
+        if best_state is None or score(history[-1]) < score(history[best_epoch]):
+            best_epoch = epoch
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
 
+    model.load_state_dict(best_state)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    save(model.cpu(), out, stage="imitation", history=history)
+    print(f"best epoch {best_epoch}: {history[best_epoch]}", flush=True)
+    save(model.cpu(), out, stage="imitation", history=history, best_epoch=best_epoch)
     out.with_suffix(".json").write_text(json.dumps(history, indent=2))
     print(f"saved {out}")
 
