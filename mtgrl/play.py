@@ -32,10 +32,12 @@ def mirror_game(seed: int, deck: str = MIRROR_DECK) -> Game:
     return deck_game(seed, deck, deck)
 
 
-def deck_pair(seed: int, decks: list[str]) -> list[str]:
-    """Seeded random pairing (mirrors included) from a deck pool."""
+def deck_pair(seed: int, decks: list[str], mirror: bool = False) -> list[str]:
+    """Seeded random pairing from a deck pool: any two decks (mirrors included), or a mirror of one deck.
+    Mirrors make the result depend on play rather than on which deck is favored, a cleaner RL signal."""
     rng = random.Random(seed)
-    return [rng.choice(decks), rng.choice(decks)]
+    first = rng.choice(decks)
+    return [first, first if mirror else rng.choice(decks)]
 
 
 @dataclass

@@ -66,6 +66,8 @@ def main() -> None:
     ap.add_argument("--eval-opponents", nargs="+", default=["VeryEasy", "Easy", "Medium"])
     ap.add_argument("--decks", nargs="+", default=[MIRROR_DECK],
                     help="training deck pool; each game pairs two decks from it at random")
+    ap.add_argument("--pairing", choices=["random", "mirror"], default="random",
+                    help="random: any two training decks; mirror: a training deck against itself")
     ap.add_argument("--eval-decks", nargs="+", default=None,
                     help="evaluate in the mirror of each of these decks (default: the training decks)")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
@@ -111,7 +113,7 @@ def main() -> None:
             opponent = LADDER[state["level"]]
             tasks = [{"agent": "net", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
                       "opponent": opponent, "sample": True, "keep_steps": True,
-                      "decks": deck_pair(state["seed"] + i, args.decks)}
+                      "decks": deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")}
                      for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
             played = run_tasks(pool, vs_engine, tasks, game_timeout(opponent))
@@ -136,6 +138,8 @@ def main() -> None:
             state["recent"] = (state["recent"] + [win_rate])[-3:]
             row = {"iteration": it, "opponent": opponent, "games": len(results),
                    "failed": len(played) - len(results), "win_rate": win_rate,
+                   "by_deck": {d: round(float(np.mean([r.outcome for r in results if r.decks[r.agent_seat] == d])), 3)
+                               for d in sorted({r.decks[r.agent_seat] for r in results if r.decks})},
                    "aborted": sum(r.aborted for r in results),
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
