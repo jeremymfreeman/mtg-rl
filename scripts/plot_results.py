@@ -41,22 +41,31 @@ def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
 
 
-def learning_curve(run: Path, out: Path) -> None:
+CATEGORICAL = list(SERIES.values())  # fixed slot order
+
+
+def learning_curve(run: Path, out: Path, filename: str = "learning_curve.png", held_out: tuple = ()) -> None:
+    """One line per opponent, or per deck when the run evaluates on several decks (held-out decks marked)."""
     evals = read_jsonl(run / "evals.jsonl")
     if not evals:
         return
     state = json.loads((run / "state.json").read_text()) if (run / "state.json").exists() else {}
+    decks = list(dict.fromkeys(e.get("deck") for e in evals if e.get("deck")))
+    if len(decks) > 1:
+        series = [(d, f"{d} (held out)" if d in held_out else f"{d} (trained)", "deck") for d in decks]
+        title = f"Win rate vs the {evals[0]['opponent']} AI by deck during RL (greedy, fixed seeds, 95% CI)"
+    else:
+        series = [(o, o, "opponent") for o in SERIES if any(e["opponent"] == o for e in evals)]
+        title = "Win rate vs the built-in AI during RL (greedy play, fixed seeds, 95% CI)"
     fig, ax = plt.subplots(figsize=(8, 4.5), facecolor=SURFACE)
     end_labels = []
-    for opp, color in SERIES.items():
-        rows = sorted((e for e in evals if e["opponent"] == opp), key=lambda e: e["iteration"])
-        if not rows:
-            continue
+    for (key, label, field), color in zip(series, CATEGORICAL):
+        rows = sorted((e for e in evals if e.get(field) == key), key=lambda e: e["iteration"])
         x = [e["iteration"] for e in rows]
         ax.fill_between(x, [e["ci_low"] for e in rows], [e["ci_high"] for e in rows], color=color, alpha=0.12,
                         linewidth=0)
-        ax.plot(x, [e["win_rate"] for e in rows], color=color, linewidth=2, marker="o", markersize=5, label=opp)
-        end_labels.append([rows[-1]["win_rate"], x[-1], f"{opp} {rows[-1]['win_rate']:.0%}"])
+        ax.plot(x, [e["win_rate"] for e in rows], color=color, linewidth=2, marker="o", markersize=5, label=label)
+        end_labels.append([rows[-1]["win_rate"], x[-1], f"{key.split(' (')[0]} {rows[-1]['win_rate']:.0%}"])
     # Direct labels at line ends, nudged apart so they don't overlap.
     end_labels.sort()
     for i in range(1, len(end_labels)):
@@ -65,21 +74,21 @@ def learning_curve(run: Path, out: Path) -> None:
         ax.annotate(text, (x_end, y), xytext=(8, 0), textcoords="offset points", va="center", color=TEXT_2,
                     fontsize=9)
     ax.axhline(0.5, color=TEXT_2, linewidth=1, linestyle=(0, (4, 4)))
+    ax.set_xlim(-0.5, max(1, max(e["iteration"] for e in evals)) + 0.5)
     for p in state.get("promotions", []):
         ax.axvline(p["iteration"], color=GRID, linewidth=1)
         ax.annotate(f"opponent -> {p['to']}", (p["iteration"], 0.02), xytext=(3, 0), textcoords="offset points",
                     rotation=90, va="bottom", color=TEXT_2, fontsize=8)
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    style(ax, "Win rate vs the built-in AI during RL (greedy play, fixed seeds, 95% CI)",
-          "PPO iteration", "win rate")
-    ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left")
+    style(ax, title, "PPO iteration", "win rate")
+    ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left", fontsize=8 if len(series) > 2 else 10)
     fig.tight_layout()
-    fig.savefig(out / "learning_curve.png", dpi=150)
+    fig.savefig(out / filename, dpi=150)
     plt.close(fig)
 
 
-def training_curve(run: Path, out: Path) -> None:
+def training_curve(run: Path, out: Path, filename: str = "training_win_rate.png") -> None:
     rows = read_jsonl(run / "metrics.jsonl")
     if not rows:
         return
@@ -100,7 +109,7 @@ def training_curve(run: Path, out: Path) -> None:
     style(ax, "Training games: win rate per PPO iteration (sampled actions)", "PPO iteration", "win rate")
     ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left")
     fig.tight_layout()
-    fig.savefig(out / "training_win_rate.png", dpi=150)
+    fig.savefig(out / filename, dpi=150)
     plt.close(fig)
 
 
@@ -134,11 +143,13 @@ def main() -> None:
     ap.add_argument("--run", default="runs/rl")
     ap.add_argument("--calibration", default="results/calibration_fit.json")
     ap.add_argument("--out", default="results")
+    ap.add_argument("--prefix", default="", help="prefix for output file names (e.g. multi5_)")
+    ap.add_argument("--held-out", nargs="*", default=[], help="eval decks the run never trained on")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    learning_curve(Path(args.run), out)
-    training_curve(Path(args.run), out)
+    learning_curve(Path(args.run), out, f"{args.prefix}learning_curve.png", tuple(args.held_out))
+    training_curve(Path(args.run), out, f"{args.prefix}training_win_rate.png")
     calibration_plot(Path(args.calibration), out)
     print("wrote plots to", out, file=sys.stderr)
 
