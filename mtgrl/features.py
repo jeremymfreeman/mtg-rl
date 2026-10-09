@@ -19,6 +19,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from mtgrl.cards import card_row
+
 GLOBAL_FEATURES = 17
 OBJECT_FEATURES = 25  # keep in sync with OBJECT_FEATURES in bindings/src/lib.rs
 ACTION_FEATURES = 4
@@ -57,6 +59,10 @@ class Decision:
     act_cards: np.ndarray  # [A, MAX_ACTION_CARDS] int16
     act_feats: np.ndarray  # [A, ACTION_FEATURES] float16
     meta: dict = field(default_factory=dict)
+    # Rows in the card-vector table (mtgrl/cards.py), used by Scry's "vectors" card features.
+    # None on decisions pickled before the table existed.
+    obj_rows: np.ndarray | None = None  # [N] int16
+    act_rows: np.ndarray | None = None  # [A, MAX_ACTION_CARDS] int16
 
     @property
     def num_actions(self) -> int:
@@ -115,13 +121,15 @@ def encode_decision(game, player: int, actions: list[str] | None = None) -> Deci
     act_tokens = np.zeros((a, MAX_ACTION_TOKENS), np.int16)
     act_refs = np.full((a, MAX_ACTION_REFS), -1, np.int16)
     act_cards = np.zeros((a, MAX_ACTION_CARDS), np.int16)
+    act_rows = np.zeros((a, MAX_ACTION_CARDS), np.int16)
     act_feats = np.zeros((a, ACTION_FEATURES), np.float16)
     for j, (tokens, refs, unres, f) in enumerate(parsed):
         toks = [token_id(t) for t in dict.fromkeys(tokens)][:MAX_ACTION_TOKENS]
         act_tokens[j, : len(toks)] = toks
         act_refs[j, : min(len(refs), MAX_ACTION_REFS)] = refs[:MAX_ACTION_REFS]
-        cards = [card_id(offered[i]) for i in unres if offered.get(i)][:MAX_ACTION_CARDS]
-        act_cards[j, : len(cards)] = cards
+        names_offered = [offered[i] for i in unres if offered.get(i)][:MAX_ACTION_CARDS]
+        act_cards[j, : len(names_offered)] = [card_id(n) for n in names_offered]
+        act_rows[j, : len(names_offered)] = [card_row(n) for n in names_offered]
         act_feats[j] = f
 
     return Decision(
@@ -130,4 +138,5 @@ def encode_decision(game, player: int, actions: list[str] | None = None) -> Deci
         obj_cards=np.asarray([card_id(n) for n in names], np.int16),
         obj_feats=np.asarray(feats, np.float16).reshape(len(ids), OBJECT_FEATURES),
         act_tokens=act_tokens, act_refs=act_refs, act_cards=act_cards, act_feats=act_feats,
+        obj_rows=np.asarray([card_row(n) for n in names], np.int16), act_rows=act_rows,
     )

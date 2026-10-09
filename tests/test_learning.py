@@ -14,7 +14,8 @@ if not (engine.CARDS_ROOT / "card-data.json").exists():
 
 from mtgrl.features import OBJECT_FEATURES, encode_decision  # noqa: E402
 from mtgrl.metrics import calibration, wilson  # noqa: E402
-from mtgrl.model import Scry, collate  # noqa: E402
+from mtgrl.cards import card_table  # noqa: E402
+from mtgrl.model import ModelConfig, Scry, collate, load, save  # noqa: E402
 from mtgrl.play import GameResult, Step, mirror_game, net_policy, play_vs_engine  # noqa: E402
 from mtgrl.ppo import advantages  # noqa: E402
 
@@ -47,7 +48,10 @@ def test_determinize_resamples_only_opponent(midgame):
     assert seen_different
 
 
-def test_model_forward_backward(midgame):
+@pytest.mark.parametrize("card_features", ["hash", "vectors"])
+def test_model_forward_backward(midgame, card_features):
+    if card_features == "vectors" and card_table() is None:
+        pytest.skip("data/card_vectors.npz not built")
     decisions = [encode_decision(midgame, midgame.acting_player())]
     game = mirror_game(12)
     while len(decisions) < 6 and not game.is_terminal():
@@ -55,7 +59,7 @@ def test_model_forward_backward(midgame):
         if game.num_legal_actions() > 1:
             decisions.append(encode_decision(game, seat))
         game.run_ai([seat], "VeryEasy", max_actions=1)
-    model = Scry()
+    model = Scry(ModelConfig(card_features=card_features))
     logits, value = model(collate(decisions))
     assert logits.shape[0] == len(decisions) and value.shape == (len(decisions),)
     for d, row in zip(decisions, logits):
@@ -63,6 +67,19 @@ def test_model_forward_backward(midgame):
     loss = torch.nn.functional.cross_entropy(logits, torch.zeros(len(decisions), dtype=torch.long)) + value.sum()
     loss.backward()
     assert all(p.grad is None or torch.isfinite(p.grad).all() for p in model.parameters())
+
+
+def test_card_vectors_cover_the_mirror_deck(midgame, tmp_path):
+    table = card_table()
+    if table is None:
+        pytest.skip("data/card_vectors.npz not built")
+    _, _, _, names, _ = midgame.encode(0)
+    assert all(table.row(n) > 0 for n in names), [n for n in names if table.row(n) == 0]
+    model = Scry(ModelConfig(card_features="vectors"))
+    save(model, tmp_path / "m.pt")
+    loaded, _ = load(tmp_path / "m.pt")
+    assert torch.equal(loaded.cards.text, model.cards.text)
+    assert loaded.cfg.card_features == "vectors"
 
 
 def test_untrained_net_plays_a_full_game():

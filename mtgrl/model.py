@@ -25,6 +25,53 @@ class ModelConfig:
     heads: int = 4
     ff: int = 256
     dropout: float = 0.0
+    # "vectors": cards are described by data/card_vectors.npz (text embedding + parsed rules), so unseen cards
+    # still mean something. "hash": one learned embedding per hashed card name (the first Scry checkpoints).
+    card_features: str = "vectors"
+    id_dropout: float = 0.5  # vectors mode: chance of hiding a card's own learned ID embedding in training
+    card_rows: int = 0  # vectors mode: card-table shape, filled in when the model is created
+    card_text_dims: int = 0
+    card_rule_dims: int = 0
+    card_extra_dims: int = 0
+
+
+class CardEncoder(nn.Module):
+    """Card representation from its table row: projected text embedding + parsed rules + extras, plus a
+    learned per-card ID embedding. The ID embedding starts at zero (cards never seen in training add
+    nothing) and is randomly dropped in training, so the model has to rely on what the card does."""
+
+    def __init__(self, cfg: ModelConfig):
+        super().__init__()
+        d = cfg.d_model
+        if cfg.card_rows == 0:  # new model: size from the card table on disk
+            from mtgrl.cards import card_table
+
+            table = card_table()
+            if table is None:
+                raise FileNotFoundError("data/card_vectors.npz missing; run scripts/build_card_vectors.py")
+            cfg.card_rows, cfg.card_text_dims = table.text.shape
+            cfg.card_rule_dims, cfg.card_extra_dims = table.rules.shape[1], table.extra.shape[1]
+            init = (table.text, table.rules, table.extra)
+        else:  # loading a checkpoint: buffers are filled by load_state_dict
+            init = (np.zeros((cfg.card_rows, cfg.card_text_dims), np.float32),
+                    np.zeros((cfg.card_rows, cfg.card_rule_dims), np.float32),
+                    np.zeros((cfg.card_rows, cfg.card_extra_dims), np.float32))
+        self.register_buffer("text", torch.from_numpy(init[0]))
+        self.register_buffer("rules", torch.from_numpy(init[1]))
+        self.register_buffer("extra", torch.from_numpy(init[2]))
+        self.text_in = nn.Linear(cfg.card_text_dims, d)
+        self.rules_in = nn.Linear(cfg.card_rule_dims, d, bias=False)
+        self.extra_in = nn.Linear(cfg.card_extra_dims, d, bias=False)
+        self.ids = nn.Embedding(cfg.card_rows, d)
+        nn.init.zeros_(self.ids.weight)
+        self.id_dropout = cfg.id_dropout
+
+    def forward(self, rows: torch.Tensor) -> torch.Tensor:
+        out = self.text_in(self.text[rows]) + self.rules_in(self.rules[rows]) + self.extra_in(self.extra[rows])
+        ids = self.ids(rows)
+        if self.training and self.id_dropout > 0:
+            ids = ids * (torch.rand(rows.shape, device=rows.device) >= self.id_dropout)[..., None]
+        return out + ids
 
 
 class Scry(nn.Module):
@@ -32,7 +79,10 @@ class Scry(nn.Module):
         super().__init__()
         self.cfg = cfg = cfg or ModelConfig()
         d = cfg.d_model
-        self.card_emb = nn.Embedding(CARD_VOCAB, d, padding_idx=0)
+        if cfg.card_features == "vectors":
+            self.cards = CardEncoder(cfg)
+        else:
+            self.card_emb = nn.Embedding(CARD_VOCAB, d, padding_idx=0)
         self.tok_emb = nn.Embedding(TOKEN_VOCAB, d, padding_idx=0)
         self.obj_in = nn.Linear(OBJECT_FEATURES, d)
         self.glob_in = nn.Linear(GLOBAL_FEATURES, d)
@@ -46,7 +96,14 @@ class Scry(nn.Module):
     def forward(self, b: dict[str, torch.Tensor]) -> tuple[torch.Tensor, torch.Tensor]:
         """Returns (action logits [B, A] with -inf on padding, value logits [B])."""
         glob = self.glob_in(b["glob"]) + self.tok_emb(b["ctx"]).sum(1)  # [B, d]
-        objs = self.card_emb(b["obj_cards"]) + self.obj_in(b["obj_feats"])  # [B, N, d]
+        if self.cfg.card_features == "vectors":
+            obj_cards = self.cards(b["obj_rows"])
+            # Offered (non-visible) cards; row 0 = empty slot, masked out.
+            act_cards = (self.cards(b["act_rows"]) * (b["act_rows"] > 0)[..., None]).sum(2)
+        else:
+            obj_cards = self.card_emb(b["obj_cards"])
+            act_cards = self.card_emb(b["act_cards"]).sum(2)
+        objs = obj_cards + self.obj_in(b["obj_feats"])  # [B, N, d]
         x = torch.cat([glob[:, None], objs], 1)
         pad = torch.cat([torch.zeros_like(b["obj_mask"][:, :1]), ~b["obj_mask"]], 1)
         h = self.norm(self.encoder(x, src_key_padding_mask=pad))
@@ -60,7 +117,7 @@ class Scry(nn.Module):
         gathered = torch.gather(h_obj_pad[:, None].expand(-1, refs.shape[1], -1, -1), 2,
                                 refs[..., None].expand(-1, -1, -1, d))  # [B, A, R, d]
         n_refs = (b["act_refs"] >= 0).sum(-1, keepdim=True).clamp(min=1)
-        act = (self.tok_emb(b["act_tokens"]).sum(2) + self.card_emb(b["act_cards"]).sum(2)
+        act = (self.tok_emb(b["act_tokens"]).sum(2) + act_cards
                + self.act_in(b["act_feats"]) + gathered.sum(2) / n_refs)
         logits = self.policy(torch.cat([h_glob[:, None].expand_as(act), act], -1)).squeeze(-1)
         logits = logits.masked_fill(~b["act_mask"], float("-inf"))
@@ -76,17 +133,22 @@ def collate(decisions: list[Decision], device: str | torch.device = "cpu") -> di
         "glob": np.stack([d.glob for d in decisions]).astype(np.float32),
         "ctx": np.stack([d.ctx for d in decisions]).astype(np.int64),
         "obj_cards": np.zeros((bsz, n), np.int64),
+        "obj_rows": np.zeros((bsz, n), np.int64),
         "obj_feats": np.zeros((bsz, n, OBJECT_FEATURES), np.float32),
         "obj_mask": np.zeros((bsz, n), bool),
         "act_tokens": np.zeros((bsz, a, decisions[0].act_tokens.shape[1]), np.int64),
         "act_refs": np.full((bsz, a, decisions[0].act_refs.shape[1]), -1, np.int64),
         "act_cards": np.zeros((bsz, a, decisions[0].act_cards.shape[1]), np.int64),
+        "act_rows": np.zeros((bsz, a, decisions[0].act_cards.shape[1]), np.int64),
         "act_feats": np.zeros((bsz, a, ACTION_FEATURES), np.float32),
         "act_mask": np.zeros((bsz, a), bool),
     }
     for i, d in enumerate(decisions):
         k, m = len(d.obj_cards), d.num_actions
         out["obj_cards"][i, :k] = d.obj_cards
+        if d.obj_rows is not None:
+            out["obj_rows"][i, :k] = d.obj_rows
+            out["act_rows"][i, :m] = d.act_rows
         out["obj_feats"][i, :k] = d.obj_feats
         out["obj_mask"][i, :k] = True
         out["act_tokens"][i, :m] = d.act_tokens
@@ -103,7 +165,8 @@ def save(model: Scry, path, **extra) -> None:
 
 def load(path, device: str | torch.device = "cpu") -> tuple[Scry, dict]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
-    model = Scry(ModelConfig(**ckpt["config"])).to(device)
+    # Checkpoints from before card vectors have no card_features key: they used hashed card names.
+    model = Scry(ModelConfig(**{"card_features": "hash", **ckpt["config"]})).to(device)
     model.load_state_dict(ckpt["state_dict"])
     return model, ckpt
 
