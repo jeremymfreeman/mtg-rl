@@ -57,6 +57,9 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=512)
     ap.add_argument("--lr", type=float, default=5e-4)
     ap.add_argument("--value-weight", type=float, default=0.5)
+    ap.add_argument("--card-features", choices=["vectors", "hash"], default="vectors",
+                    help="vectors: cards described by data/card_vectors.npz; hash: one learned embedding per name")
+    ap.add_argument("--id-dropout", type=float, default=0.5)
     args = ap.parse_args()
 
     rng = random.Random(0)
@@ -79,7 +82,7 @@ def main() -> None:
     print(f"{len(train)} train / {len(val)} val decisions", flush=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Scry(ModelConfig()).to(device)
+    model = Scry(ModelConfig(card_features=args.card_features, id_dropout=args.id_dropout)).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(train) + args.batch - 1) // args.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
