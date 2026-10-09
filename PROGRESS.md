@@ -48,7 +48,7 @@ RL on other decks improved one unseen deck a lot (Azorius +22 points, outside th
 other yet. Pairing matters: the first attempt paired random decks (cross-matchups) and didn't learn at all
 (training win rate flat, greedy play on Izzet fell 31% -> 6%); cross-matchup results mostly reflect which deck
 is favored, which Scry can't see. Mirror pairing (`--pairing mirror`, each deck against itself) learns. That run
-(`runs/multi5/rl_vectors`, pid in `runs/logs/rl-multi5.pid`) continues until ~06:50 on 2026-10-09. Refresh with
+(`runs/multi5/rl_vectors`, pid in `runs/logs/rl-multi5.pid`) continues until ~04:10 on 2026-10-09 (8 hours from 20:10). Refresh with
 `python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --held-out "Mono-Green Landfall" "Azorius Control"`.
 
 **Engine issues found with more decks** (all handled): some games make the engine panic or loop forever inside
