@@ -11,13 +11,12 @@ import argparse
 import pickle
 import sys
 import time
-from concurrent.futures import as_completed
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from mtgrl.play import MIRROR_DECK, deck_pair  # noqa: E402
-from mtgrl.workers import DEFAULT_WORKERS, make_pool, subset_card_db, teacher  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, iter_tasks, make_pool, subset_card_db, teacher  # noqa: E402
 
 
 def main() -> None:
@@ -35,22 +34,26 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     tasks = [{"seed": args.seed + i, "difficulty": args.difficulty, "decks": deck_pair(args.seed + i, args.decks)}
              for i in range(args.games)]
-    samples, game_ids, winners, start = [], [], [], time.time()
+    samples, game_ids, winners, failed, start = [], [], [], 0, time.time()
     with make_pool(args.workers, subset_card_db(args.decks)) as pool:
-        futures = [pool.submit(teacher, t) for t in tasks]
-        for i, future in enumerate(as_completed(futures)):
-            game_samples, winner = future.result()
+        for i, (game, result) in enumerate(iter_tasks(pool, teacher, tasks, timeout=300)):
+            if result is None or not result[0]:  # hung, engine panic, or no finished game
+                failed += 1
+                continue
+            game_samples, winner = result
             samples.extend(game_samples)
-            game_ids.extend([i] * len(game_samples))
+            game_ids.extend([game] * len(game_samples))
             winners.append(winner)
             if (i + 1) % 200 == 0:
                 rate = (i + 1) / (time.time() - start)
-                print(f"{i + 1}/{args.games} games, {len(samples)} samples, {rate * 60:.0f} games/min", flush=True)
+                print(f"{i + 1}/{args.games} games, {len(samples)} samples, {failed} failed, "
+                      f"{rate * 60:.0f} games/min", flush=True)
     with open(out, "wb") as f:
         pickle.dump({"difficulty": args.difficulty, "games": args.games, "samples": samples,
                      "game_ids": game_ids, "decks": args.decks}, f, protocol=5)
     print(f"wrote {len(samples)} samples from {args.games} games to {out} "
-          f"(P0 wins {winners.count(0)}, P1 wins {winners.count(1)}, other {len(winners) - winners.count(0) - winners.count(1)})")
+          f"(P0 wins {winners.count(0)}, P1 wins {winners.count(1)}, "
+          f"other {len(winners) - winners.count(0) - winners.count(1)}, failed {failed})")
 
 
 if __name__ == "__main__":

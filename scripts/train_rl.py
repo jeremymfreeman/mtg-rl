@@ -29,7 +29,7 @@ from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.model import load, save  # noqa: E402
 from mtgrl.ppo import PPOConfig, update  # noqa: E402
 from mtgrl.play import MIRROR_DECK, deck_pair  # noqa: E402
-from mtgrl.workers import DEFAULT_WORKERS, make_pool, subset_card_db, vs_engine  # noqa: E402
+from mtgrl.workers import DEFAULT_WORKERS, game_timeout, make_pool, run_tasks, subset_card_db, vs_engine  # noqa: E402
 
 LADDER = ["VeryEasy", "Easy", "Medium", "Hard"]
 EVAL_SEED = 50_000_000
@@ -38,13 +38,14 @@ EVAL_SEED = 50_000_000
 def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRROR_DECK) -> dict:
     tasks = [{"agent": "net", "checkpoint": checkpoint, "seed": EVAL_SEED + i, "seat": i % 2,
               "opponent": opponent, "sample": False, "decks": [deck, deck]} for i in range(games)]
-    results = list(pool.map(vs_engine, tasks, chunksize=1))
+    played = run_tasks(pool, vs_engine, tasks, game_timeout(opponent))
+    results = [r for r in played if r is not None and not r.engine_error]
     wins = sum(r.outcome for r in results)
     rate, lo, hi = wilson(wins, len(results))
     preds = [s.value for r in results for s in r.steps]
     outs = [r.outcome for r in results for s in r.steps]
     cal = calibration(np.array(preds), np.array(outs)) if preds else {}
-    return {"opponent": opponent, "deck": deck, "games": len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+    return {"opponent": opponent, "deck": deck, "games": len(results), "failed": len(played) - len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
             "aborted": sum(r.aborted for r in results), "avg_turns": float(np.mean([r.turns for r in results])),
             "brier": cal.get("brier"), "ece": cal.get("ece")}
 
@@ -113,7 +114,8 @@ def main() -> None:
                       "decks": deck_pair(state["seed"] + i, args.decks)}
                      for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
-            results = list(pool.map(vs_engine, tasks, chunksize=1))
+            played = run_tasks(pool, vs_engine, tasks, game_timeout(opponent))
+            results = [r for r in played if r is not None and not r.engine_error]
             t_play = time.time() - t0
 
             wins = sum(r.outcome for r in results)
@@ -132,7 +134,8 @@ def main() -> None:
 
             win_rate = wins / len(results)
             state["recent"] = (state["recent"] + [win_rate])[-3:]
-            row = {"iteration": it, "opponent": opponent, "games": len(results), "win_rate": win_rate,
+            row = {"iteration": it, "opponent": opponent, "games": len(results),
+                   "failed": len(played) - len(results), "win_rate": win_rate,
                    "aborted": sum(r.aborted for r in results),
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,

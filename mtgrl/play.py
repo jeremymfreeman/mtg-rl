@@ -55,6 +55,7 @@ class GameResult:
     winner: int | None
     turns: int
     aborted: bool = False
+    engine_error: bool = False  # the engine panicked; not the agent's fault, so callers drop these games
     steps: list[Step] = field(default_factory=list)
     decks: list[str] | None = None  # [seat 0 deck, seat 1 deck]
 
@@ -102,6 +103,16 @@ def random_policy(rng: random.Random | None = None) -> Policy:
 def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, seed: int = 0) -> GameResult:
     """The policy plays `agent_seat`; the built-in AI at difficulty `opponent` plays the other seat."""
     result = GameResult(seed, agent_seat, opponent, None, 0)
+    try:
+        _play_vs_engine(game, policy, agent_seat, opponent, result)
+    except RuntimeError:  # engine panic (a rules-engine bug in some deck/board combinations)
+        result.aborted = result.engine_error = True
+    result.winner = game.winner()
+    result.turns = game.turn()
+    return result
+
+
+def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult) -> None:
     banned: set[int] = set()
     decisions = 0
     while not game.is_terminal():
@@ -110,12 +121,14 @@ def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, s
             result.aborted = True
             break
         if seat != agent_seat:
+            # The built-in AI stalling or panicking is an engine problem, not the agent's: flag it so callers
+            # drop the game instead of scoring it as a loss.
             try:
-                if not game.run_ai([seat], opponent, max_actions=2000):
-                    result.aborted = True  # the AI made no progress
-                    break
+                stalled = not game.run_ai([seat], opponent, max_actions=2000)
             except RuntimeError:
-                result.aborted = True
+                stalled = True
+            if stalled:
+                result.aborted = result.engine_error = True
                 break
             banned.clear()
             continue
@@ -136,15 +149,22 @@ def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, s
         banned.clear()
         if step is not None:
             result.steps.append(step)
-    result.winner = game.winner()
-    result.turns = game.turn()
-    return result
 
 
 def teacher_game(game: Game, difficulty: str) -> tuple[list[tuple[int, Decision, int]], int | None]:
     """Built-in AI vs itself. Returns (seat, decision, AI's chosen index) for every multi-choice decision,
-    and the winner. Used as imitation data."""
-    samples = []
+    and the winner. Used as imitation data. If the engine panics, the game is dropped (no samples)."""
+    samples: list = []
+    try:
+        _teacher_game(game, difficulty, samples)
+    except RuntimeError:
+        return [], None
+    if not game.is_terminal():  # stalled or hit the turn cap: no trustworthy outcome labels
+        return [], None
+    return samples, game.winner()
+
+
+def _teacher_game(game: Game, difficulty: str, samples: list) -> None:
     while not game.is_terminal() and game.turn() <= MAX_TURNS:
         seat = game.acting_player()
         if seat is None:
@@ -165,7 +185,6 @@ def teacher_game(game: Game, difficulty: str) -> tuple[list[tuple[int, Decision,
                 break  # the AI made no progress either; give up on this game
         except RuntimeError:
             break
-    return samples, game.winner()
 
 
 # ---------------------------------------------------------------------------------------------------------

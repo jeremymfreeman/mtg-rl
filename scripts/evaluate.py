@@ -23,7 +23,8 @@ import numpy as np  # noqa: E402
 
 from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.play import MIRROR_DECK  # noqa: E402
-from mtgrl.workers import DEFAULT_WORKERS, engine_vs_engine, make_pool, subset_card_db, vs_engine  # noqa: E402
+from mtgrl.workers import (DEFAULT_WORKERS, engine_vs_engine, game_timeout, make_pool, run_tasks,  # noqa: E402
+                           subset_card_db, vs_engine)
 
 EVAL_SEED = 70_000_000
 
@@ -53,9 +54,10 @@ def main() -> None:
                 for b in args.opponents[i + 1:]:
                     tasks = [{"seed": args.seed + k, "p0": a if k % 2 == 0 else b, "p1": b if k % 2 == 0 else a,
                               "decks": [args.decks[k % len(args.decks)]] * 2} for k in range(args.games)]
-                    res = list(pool.map(engine_vs_engine, tasks, chunksize=1))
-                    wins_a = sum((w == 0) if k % 2 == 0 else (w == 1) for k, (w, _) in enumerate(res))
-                    draws = sum(w is None for w, _ in res)
+                    played = run_tasks(pool, engine_vs_engine, tasks, game_timeout(b))
+                    res = [(k, r) for k, r in enumerate(played) if r is not None]
+                    wins_a = sum((w == 0) if k % 2 == 0 else (w == 1) for k, (w, _) in res)
+                    draws = sum(w is None for _, (w, _) in res)
                     rate, lo, hi = wilson(wins_a + 0.5 * draws, len(res))
                     row = {"a": a, "b": b, "games": len(res), "a_win_rate": rate, "ci_low": lo, "ci_high": hi}
                     report["results"].append(row)
@@ -67,9 +69,10 @@ def main() -> None:
                           "seat": k % 2, "opponent": opp, "sample": args.sample, "worlds": args.worlds,
                           "playout_actions": args.playout_actions, "decks": [deck, deck]}
                          for k in range(args.games)]
-                res = list(pool.map(vs_engine, tasks, chunksize=1))
+                played = run_tasks(pool, vs_engine, tasks, game_timeout(opp))
+                res = [r for r in played if r is not None and not r.engine_error]
                 rate, lo, hi = wilson(sum(r.outcome for r in res), len(res))
-                row = {"opponent": opp, "deck": deck, "games": len(res), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+                row = {"opponent": opp, "deck": deck, "games": len(res), "failed": len(played) - len(res), "win_rate": rate, "ci_low": lo, "ci_high": hi,
                        "aborted": sum(r.aborted for r in res), "avg_turns": float(np.mean([r.turns for r in res])),
                        "seconds": round(time.time() - start)}
                 preds = [s.value for r in res for s in r.steps]

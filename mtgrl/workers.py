@@ -2,6 +2,9 @@
 
 Workers reload the model only when the checkpoint file changes, so the learner just overwrites `latest.pt`
 and the next batch of games picks it up.
+
+Every game has a wall-clock timeout. Some deck combinations hit engine bugs that loop forever inside a single
+engine call; the pool (pebble) kills that worker, starts a fresh one, and the game is reported as failed.
 """
 
 from __future__ import annotations
@@ -9,8 +12,11 @@ from __future__ import annotations
 import multiprocessing as mp
 import os
 import random
-from concurrent.futures import ProcessPoolExecutor
+import sys
+from concurrent.futures import as_completed
 from pathlib import Path
+
+from pebble import ProcessPool
 
 DEFAULT_WORKERS = max(1, (os.cpu_count() or 2) - 2)
 
@@ -69,10 +75,36 @@ def _game(task: dict):
     return deck_game(task["seed"], *task.get("decks", [MIRROR_DECK, MIRROR_DECK]))
 
 
-def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> ProcessPoolExecutor:
-    """Worker pool. Pass `card_db=mirror_card_db()` to keep each worker small (~50 MB instead of ~1 GB)."""
-    return ProcessPoolExecutor(max_workers=workers, mp_context=mp.get_context("spawn"), initializer=_init,
-                               initargs=(card_db,))
+def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> ProcessPool:
+    """Worker pool. Pass a `subset_card_db(...)` path to keep each worker small (~50 MB instead of ~1 GB)."""
+    return ProcessPool(max_workers=workers, initializer=_init, initargs=(card_db,), context=mp.get_context("spawn"))
+
+
+def iter_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900):
+    """Yield (task index, result) as games finish. The result is None if the game ran past `timeout` seconds
+    (its worker is killed and replaced) or the worker died."""
+    futures = {pool.schedule(fn, args=[task], timeout=timeout): i for i, task in enumerate(tasks)}
+    for future in as_completed(futures):
+        i = futures[future]
+        try:
+            yield i, future.result()
+        except Exception as e:  # noqa: BLE001  (timeout, crashed worker, engine panic that escaped a loop)
+            task = {k: v for k, v in tasks[i].items() if k not in ("checkpoint",)}
+            print(f"game failed ({type(e).__name__}: {str(e)[:120]}): {task}", file=sys.stderr, flush=True)
+            yield i, None
+
+
+def game_timeout(opponent: str | None) -> float:
+    """Seconds before a game counts as hung: the Hard/VeryHard AI search is ~10x slower than Easy."""
+    return 1800 if opponent in ("Hard", "VeryHard") else 600
+
+
+def run_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900) -> list:
+    """Like pool.map: results in task order, None for games that hung or crashed."""
+    out = [None] * len(tasks)
+    for i, result in iter_tasks(pool, fn, tasks, timeout):
+        out[i] = result
+    return out
 
 
 def vs_engine(task: dict):
