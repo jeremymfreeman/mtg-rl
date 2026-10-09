@@ -35,10 +35,21 @@ in the mirror of 2 decks it never saw (160 games each, same seeds for every agen
 Card vectors double the win rate on the deck with nothing familiar (CIs don't overlap). Where a few cards are
 shared (Azorius), both play at about the AI's level. Results: `results/heldout_*.json`.
 
-**RL on the 5 training decks, evaluated on the held-out ones** is running (`runs/multi5/rl_vectors`, pid in
-`runs/logs/rl-multi5.pid`, until ~04:40 on 2026-10-09): does playing the AI on other decks keep improving play on
-decks it never saw? Plot it with
-`python scripts/plot_results.py --run runs/multi5/rl_vectors --prefix multi5_ --held-out "Mono-Green Landfall" "Azorius Control"`.
+**RL on the 5 training decks, evaluated on the held-out ones** (`results/multi5_learning_curve.png`; vs Easy,
+100 games per point, so differences under ~10 points are noise):
+
+| PPO iteration | Azorius (held out) | Mono-Green (held out) | Izzet (trained) | Training win rate |
+|---|---|---|---|---|
+| 0 (imitation) | 43% | 27% | 31% | – |
+| 5 | 63% (53–72) | 30% | 40% | 45% |
+| 10 | **65% (55–74)** | 21% | 33% | 45% |
+
+RL on other decks improved one unseen deck a lot (Azorius +22 points, outside the CIs) and hasn't moved the
+other yet. Pairing matters: the first attempt paired random decks (cross-matchups) and didn't learn at all
+(training win rate flat, greedy play on Izzet fell 31% -> 6%); cross-matchup results mostly reflect which deck
+is favored, which Scry can't see. Mirror pairing (`--pairing mirror`, each deck against itself) learns. That run
+(`runs/multi5/rl_vectors`, pid in `runs/logs/rl-multi5.pid`) continues until ~06:50 on 2026-10-09. Refresh with
+`python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --held-out "Mono-Green Landfall" "Azorius Control"`.
 
 **Engine issues found with more decks** (all handled): some games make the engine panic or loop forever inside
 one call (~0.4% of games); games now run with a per-game timeout (pebble pool kills and replaces the worker)
@@ -114,9 +125,9 @@ Runs, data and checkpoints live in `runs/` (gitignored): `runs/imitation/` (data
 
 ## Next steps
 
-1. **Read the held-out RL curve** (`runs/multi5/rl_vectors`). If held-out decks improve along with the training
-   decks, that's the main result for the report. Then run the same RL with `--card-features hash` (names only)
-   as the control: train it with `scripts/train_imitation.py --card-features hash` first.
+1. **Read the overnight held-out RL curve** (`runs/multi5/rl_vectors`). Then run the same mirror RL from the
+   names-only imitation model (`runs/multi5/imitation_hash.pt`) as the control, so the report can say whether
+   card vectors help RL transfer, not just imitation. Use 200+ eval games per point for tighter intervals.
 2. **More training decks.** Generalization should grow with the number of different cards Scry trains on. The
    7 MTGGoldfish decks are what's bundled; more Standard decklists (other feeds, or decks built from the
    Standard pool) would give far more card variety. Each new deck needs to be fully supported (`deck_gaps`).
