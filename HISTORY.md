@@ -206,3 +206,10 @@ every 10 iterations on 150 games per deck. Fresh-game value Brier dropped right 
 First eval after the change (iteration 70, 150 games): Mono-Green 32% (25–40), Azorius 45.5% (38–54), Izzet
 54.7% (47–62). Izzet, a trained deck, is its best greedy result so far (previous best 51% at iteration 50); the
 held-out decks are within noise of before.
+
+**Nightly runs.**
+- `scripts/nightly_rl.ps1` resumes the run from 22:00 to 06:45 and refreshes `results/multi5_*`.
+  `scripts/schedule_nightly.ps1` registers it in Task Scheduler as "mtg-rl nightly training", daily at 22:00.
+- To make unattended stops safe, `train_rl.py` now writes `state.json` (and the optimizer) atomically, right
+  after each checkpoint and before the evals. The Oct 8 shutdown, which hit during an eval, can no longer cause a
+  repeated iteration.

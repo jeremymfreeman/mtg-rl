@@ -166,6 +166,12 @@ python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none -
     --held-out "Mono-Green Landfall" "Azorius Control"
 ```
 
+**Overnight runs.** `scripts/schedule_nightly.ps1` registers a Windows Task Scheduler task that runs
+`scripts/nightly_rl.ps1` every day at 22:00. That script resumes the multi-deck run until 06:45 and then refreshes
+`results/multi5_*`. It skips if a run is already going, and `-DryRun` shows what it would do.
+`train_rl.py` saves its state after every iteration, before the evals, so a shutdown loses at most the
+iteration in progress.
+
 The single-deck Mono-Green pipeline is the same commands with the defaults (no `--decks`): `gen_imitation.py`,
 `train_imitation.py --card-features hash`, `train_rl.py --init runs/imitation/model.pt` (writes `runs/rl/`).
 Stop a background run with `taskkill /T /F /PID <pid>`; `/T` matters because the venv's `python.exe` is a

@@ -23,6 +23,14 @@ changes and results is [HISTORY.md](HISTORY.md); how the system works is in [REA
 - The untouched iteration-60 state is in `runs/multi5/rl_vectors_iter60_backup` in case the change has to be
   reverted.
 
+**Nightly:** the Task Scheduler task "mtg-rl nightly training" runs `scripts/nightly_rl.ps1` daily at 22:00:
+- It resumes the multi-deck run until ~06:45, then refreshes `results/multi5_*` (plots and copies of the run's
+  metrics and evals).
+- It skips the night if a run is already going or it's outside 21:00–07:00, and says why in
+  `runs/logs/nightly.log`.
+- The PC must stay on and signed in overnight; locking the screen is fine.
+- Change the time or remove it: `scripts/schedule_nightly.ps1 -At 23:00` / `-Remove`.
+
 **Paused:** the Mono-Green run (`runs/rl`) at iteration 20, vs Hard.
 
 ## How to resume
@@ -45,8 +53,9 @@ python scripts/plot_results.py                        # refresh results/*.png fr
   `python.exe` is a launcher, and killing only its PID leaves the 14 workers running.
 - **Stopping without losing work:** the run saves its state after every iteration, so stopping or shutting down
   loses at most the iteration in progress.
-- **After an unexpected stop:** check that `state.json`'s iteration matches the last row of `metrics.jsonl`
-  before resuming. A shutdown during an eval leaves them one apart.
+- **After an unexpected stop:** since 2026-10-12, `state.json` is saved with each checkpoint, before the evals, so a
+  shutdown can only lose that iteration's eval. Runs stopped before that fix can leave `state.json` one iteration
+  behind `metrics.jsonl`; check before resuming them.
 - **Where things are:** `runs/` (gitignored) holds `runs/imitation/` (data 1.4 GB, models), `runs/rl/` and
   `runs/multi5/`. Each run has `latest.pt`, `iter_XXXX.pt` every 10 iterations, `optimizer.pt`, `metrics.jsonl`,
   `evals.jsonl` and `state.json`.
