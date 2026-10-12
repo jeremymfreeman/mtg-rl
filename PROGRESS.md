@@ -47,8 +47,24 @@ shared (Azorius), both play at about the AI's level. Results: `results/heldout_*
 RL on other decks improved one unseen deck a lot (Azorius +22 points, outside the CIs) and hasn't moved the
 other yet. Pairing matters: the first attempt paired random decks (cross-matchups) and didn't learn at all
 (training win rate flat, greedy play on Izzet fell 31% -> 6%); cross-matchup results mostly reflect which deck
-is favored, which Scry can't see. Mirror pairing (`--pairing mirror`, each deck against itself) learns. That run
-(`runs/multi5/rl_vectors`, pid in `runs/logs/rl-multi5.pid`) continues until ~04:10 on 2026-10-09 (8 hours from 20:10). Refresh with
+is favored, which Scry can't see. Mirror pairing (`--pairing mirror`, each deck against itself) learns.
+
+**Plateau and the value fix (2026-10-12).** That run stopped at iteration 60 when the PC was shut down
+(23:59 on 2026-10-08). The training win rate rose 39% -> 54% by iteration 35, then stayed flat through 60; the
+held-out gains above didn't hold (Azorius back to 38–44% from iteration 20 on). The value head was the weak
+spot: its Brier score on fresh training games sat at ~0.24, the same as always predicting the base rate, so GAE
+gave early decisions almost no credit. Trained on the final result for 3 epochs, it memorizes each batch's
+games. Training it on the TD(λ) return instead (`--value-target lambda`, standard PPO) fixed that right away:
+
+| Iterations (224 games each) | Value target | Fresh-game value Brier |
+|---|---|---|
+| 51–60 | game result | 0.23–0.28 (mean ~0.24) |
+| 62–65 | TD(λ) return | 0.202, 0.184, 0.176, 0.189 |
+
+(Iteration 61 is 0.263: its predictions came before the first update.) The run continues from iteration 60 with
+the lambda target until ~20:53 on 2026-10-12 (12 hours from 08:53; pid in `runs/logs/rl-multi5.pid`, log
+`runs/logs/rl-multi5-long.log`, eval every 10 iterations on 150 games per deck). The untouched iteration-60
+state is in `runs/multi5/rl_vectors_iter60_backup`. Refresh with
 `python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --held-out "Mono-Green Landfall" "Azorius Control"`.
 
 **Engine issues found with more decks** (all handled): some games make the engine panic or loop forever inside
@@ -98,7 +114,8 @@ the card-vector work; `python scripts/train_rl.py --resume --hours 8` continues 
 - **Imitation warm start:** 2,500 Easy-vs-Easy games, 587k decisions. Copies the AI's move 80.8% of the time.
 - **RL (PPO):** each iteration plays 224 games against the built-in AI with sampled moves, then updates. The
   reward is only the game result (+1/−1), so the win % stays a probability; aborted games count as losses so
-  stalling can't pay. GAE (λ 0.95) over the agent's own decisions; the value head is trained on the outcome.
+  stalling can't pay. GAE (λ 0.95) over the agent's own decisions; the value head is trained on the outcome, or on the TD(λ)
+  return (`--value-target lambda`, used from multi-deck iteration 61).
 - **Throughput:** 14 worker processes, each with a card database cut to the mirror deck (363 entries; plays
   byte-identically to the full database, tested). About 3 minutes per iteration against Easy.
 - **Monte Carlo baseline:** for each legal move, sample hidden cards (`Game.determinize`, phase-ai's
@@ -108,11 +125,12 @@ the card-vector work; `python scripts/train_rl.py --resume --hours 8` continues 
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                          # 18 tests: bindings, env, encoder, model, PPO, card vectors
-tail -f runs/logs/rl-multi5.log                       # watch the multi-deck RL run, if it's still going
-python scripts/train_rl.py --out runs/multi5/rl_vectors --resume --hours 8 \
+pytest tests                                          # 19 tests: bindings, env, encoder, model, PPO, card vectors
+tail -f runs/logs/rl-multi5-long.log                  # watch the multi-deck RL run, if it's still going
+python scripts/train_rl.py --out runs/multi5/rl_vectors --resume --hours 12 --value-target lambda --pairing mirror \
     --decks "Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard" \
-    --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy --eval-games 100
+    --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy \
+    --eval-games 150 --eval-every 10
 python scripts/train_rl.py --resume --hours 8         # continue the Mono-Green run (runs/rl)
 python scripts/plot_results.py                        # refresh results/*.png from runs/rl
 ```
