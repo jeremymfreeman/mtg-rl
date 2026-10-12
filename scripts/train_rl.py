@@ -50,6 +50,12 @@ def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRRO
             "brier": cal.get("brier"), "ece": cal.get("ece")}
 
 
+def write_state(path: Path, state: dict) -> None:
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2))
+    os.replace(tmp, path)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--init", default="runs/imitation/model.pt", help="starting checkpoint")
@@ -90,7 +96,7 @@ def main() -> None:
         model, _ = load(args.init, device)
         save(model, latest, stage="rl", iteration=0)
         shutil.copy(latest, out / "iter_0000.pt")
-        state_path.write_text(json.dumps(state, indent=2))
+        write_state(state_path, state)
     model.eval()
     cfg = PPOConfig(lr=args.lr, value_target=args.value_target)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=0.0)
@@ -108,7 +114,7 @@ def main() -> None:
                 evals.flush()
                 print("eval", e, flush=True)
             state["initial_eval_done"] = True
-            state_path.write_text(json.dumps(state, indent=2))
+            write_state(state_path, state)
 
         while time.time() < deadline:
             t0 = time.time()
@@ -132,12 +138,23 @@ def main() -> None:
             tmp = out / "latest.tmp"
             save(model, tmp, stage="rl", iteration=it, opponent=opponent)
             os.replace(tmp, latest)
-            torch.save(opt.state_dict(), out / "optimizer.pt")
+            torch.save(opt.state_dict(), out / "optimizer.tmp")
+            os.replace(out / "optimizer.tmp", out / "optimizer.pt")
             if it % 10 == 0:
                 shutil.copy(latest, out / f"iter_{it:04d}.pt")
 
             win_rate = wins / len(results)
             state["recent"] = (state["recent"] + [win_rate])[-3:]
+            promoted = (len(state["recent"]) == 3 and min(state["recent"]) >= args.promote_at
+                        and state["level"] + 1 < len(LADDER))
+            if promoted:
+                state["level"] += 1
+                state["recent"] = []
+                state["promotions"].append({"iteration": it, "to": LADDER[state["level"]]})
+            # Saved with the checkpoint, before the evals: a run stopped during evals (e.g. a shutdown) must not
+            # resume as the previous iteration and repeat this one.
+            write_state(state_path, state)
+
             row = {"iteration": it, "opponent": opponent, "games": len(results),
                    "failed": len(played) - len(results), "win_rate": win_rate,
                    "by_deck": {d: round(float(np.mean([r.outcome for r in results if r.decks[r.agent_seat] == d])), 3)
@@ -151,11 +168,7 @@ def main() -> None:
             metrics.flush()
             print(json.dumps(row), flush=True)
 
-            if (len(state["recent"]) == 3 and min(state["recent"]) >= args.promote_at
-                    and state["level"] + 1 < len(LADDER)):
-                state["level"] += 1
-                state["recent"] = []
-                state["promotions"].append({"iteration": it, "to": LADDER[state["level"]]})
+            if promoted:
                 print(f"promoted to {LADDER[state['level']]} at iteration {it}", flush=True)
 
             if it % args.eval_every == 0:
@@ -166,7 +179,6 @@ def main() -> None:
                     evals.write(json.dumps(e) + "\n")
                     evals.flush()
                     print("eval", e, flush=True)
-            state_path.write_text(json.dumps(state, indent=2))
 
 
 if __name__ == "__main__":
