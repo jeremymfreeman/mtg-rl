@@ -72,6 +72,8 @@ def main() -> None:
                     help="evaluate in the mirror of each of these decks (default: the training decks)")
     ap.add_argument("--workers", type=int, default=DEFAULT_WORKERS)
     ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--value-target", choices=["outcome", "lambda"], default="outcome",
+                    help="value head target: the game result, or the TD(lambda) return")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -90,7 +92,7 @@ def main() -> None:
         shutil.copy(latest, out / "iter_0000.pt")
         state_path.write_text(json.dumps(state, indent=2))
     model.eval()
-    cfg = PPOConfig(lr=args.lr)
+    cfg = PPOConfig(lr=args.lr, value_target=args.value_target)
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=0.0)
     if args.resume and (out / "optimizer.pt").exists():
         opt.load_state_dict(torch.load(out / "optimizer.pt", map_location=device))
@@ -143,7 +145,8 @@ def main() -> None:
                    "aborted": sum(r.aborted for r in results),
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
-                   "play_s": round(t_play), "total_s": round(time.time() - t0), **stats}
+                   "play_s": round(t_play), "total_s": round(time.time() - t0), "value_target": args.value_target,
+                   **stats}
             metrics.write(json.dumps(row) + "\n")
             metrics.flush()
             print(json.dumps(row), flush=True)

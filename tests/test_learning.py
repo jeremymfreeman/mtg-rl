@@ -17,7 +17,7 @@ from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.cards import card_table  # noqa: E402
 from mtgrl.model import ModelConfig, Scry, collate, load, save  # noqa: E402
 from mtgrl.play import GameResult, Step, mirror_game, net_policy, play_vs_engine  # noqa: E402
-from mtgrl.ppo import advantages  # noqa: E402
+from mtgrl.ppo import advantages, value_targets  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -93,6 +93,16 @@ def test_gae_signs():
     won = advantages(GameResult(0, 0, "x", 0, 10, steps=steps), 0.95)
     lost = advantages(GameResult(0, 0, "x", 1, 10, steps=steps), 0.95)
     assert all(a > 0 for a in won) and all(a < 0 for a in lost)
+
+
+def test_lambda_value_targets():
+    steps = [Step(None, 0, 0.0, 0.5, 1) for _ in range(4)]
+    game = GameResult(0, 0, "x", 0, 10, steps=steps)
+    adv = advantages(game, 0.95)
+    assert value_targets(game, adv, "outcome") == [1.0] * 4
+    lam = value_targets(game, adv, "lambda")
+    # Constant value 0.5: the last decision sees the win, earlier ones a shrinking share of it.
+    assert lam[-1] == pytest.approx(1.0) and all(0.5 < x < y for x, y in zip(lam, lam[1:]))
 
 
 def test_metrics():

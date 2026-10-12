@@ -2,7 +2,9 @@
 
 Reward is only the game result (+1 win, -1 loss, 0 draw), so the value head stays an honest P(win).
 Advantages use GAE over the agent's own decisions (opponent moves happen in between and are part of the
-environment). The value head is trained on the final outcome (Monte Carlo target).
+environment). The value head is trained on the final outcome (Monte Carlo target) or on the TD(lambda) return,
+which blends the outcome with the value predicted at later decisions. The outcome target lets the value head
+memorize each game in the batch; the lambda return varies within a game and is less noisy.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ class PPOConfig:
     value_coef: float = 0.5
     entropy_coef: float = 0.01
     max_grad_norm: float = 1.0
+    value_target: str = "outcome"  # "outcome" (Monte Carlo) or "lambda" (TD(lambda) return)
 
 
 def advantages(result: GameResult, lam: float) -> list[float]:
@@ -43,11 +46,20 @@ def advantages(result: GameResult, lam: float) -> list[float]:
     return adv
 
 
+def value_targets(result: GameResult, adv: list[float], mode: str) -> list[float]:
+    """P(win) targets for the value head. The lambda return is advantage + value on the [-1, 1] scale, which is
+    value + advantage / 2 as a probability."""
+    if mode == "outcome":
+        return [float(result.outcome)] * len(adv)
+    return [min(1.0, max(0.0, s.value + a / 2)) for s, a in zip(result.steps, adv)]
+
+
 def update(model, opt, results: list[GameResult], cfg: PPOConfig, device) -> dict:
     items = []
     for r in results:
-        for step, a in zip(r.steps, advantages(r, cfg.gae_lambda)):
-            items.append((step.decision, step.action, step.logp, a, r.outcome))
+        adv = advantages(r, cfg.gae_lambda)
+        for step, a, target in zip(r.steps, adv, value_targets(r, adv, cfg.value_target)):
+            items.append((step.decision, step.action, step.logp, a, target))
     if not items:
         return {}
     adv = np.array([it[3] for it in items], np.float32)
