@@ -4,21 +4,39 @@ Jeremy Freeman, Deep Learning course project (Fall 2026).
 
 The goal is an agent that estimates its win probability after each legal move in Standard MTG, using only
 information a real player has (no peeking at the opponent's hand or library). It plays on top of the
-[phase-rs](https://github.com/phase-rs/phase) rules engine. The plan: a Monte Carlo search baseline, then
-hidden-information sampling (determinization / ISMCTS), then a self-play policy/value network that guides the
-search. The agents are evaluated on win rate and on how well calibrated their win percentages are.
+[phase-rs](https://github.com/phase-rs/phase) rules engine and is evaluated on win rate against phase-rs's
+built-in AI and on how well calibrated its win percentages are.
+
+**Where it stands:**
+- **Built:** a Python bridge to the engine; a Monte Carlo search baseline; and **Scry**, a policy/value transformer
+  trained by imitating the built-in AI and then by PPO against it.
+- **In progress:** generalization to decks and cards Scry never trained on.
+- **Next:** search on top of the network.
+
+Current status is in [PROGRESS.md](PROGRESS.md). Every change, run and result, with dates, is in
+[HISTORY.md](HISTORY.md).
 
 ## Layout
 
 ```
 engine/phase/     phase-rs rules engine (git submodule, pinned commit)
-bindings/         PyO3 crate exposing the engine to Python as `mtgrl_engine`
-mtgrl/            Python package: engine helpers, baseline agents, Gymnasium env
-scripts/          build + run helpers (engine build, CLI duels, Python game runner)
-tests/            pytest smoke tests for the bindings and env
+bindings/         PyO3 crate exposing the engine to Python as `mtgrl_engine` (incl. the compact state encoder)
+mtgrl/            Python package
+  engine.py         card database, decks, support checks
+  features.py       decision -> model inputs (state from `Game.encode`, legal actions from engine JSON)
+  cards.py          card-vector table lookup
+  model.py          Scry (policy/value network), batching
+  play.py           game loops: network vs built-in AI, AI-vs-AI teacher games, Monte Carlo baseline
+  ppo.py            PPO update (GAE, value targets)
+  workers.py        process pool, per-game timeouts, subset card databases
+  metrics.py        Wilson intervals, Brier / ECE calibration
+  env.py, agents.py Gymnasium env and simple agents
+scripts/          engine build, data generation, training, evaluation, plots
+data/             card_vectors.npz (committed)
+results/          plots and the result numbers quoted in the docs (committed)
+runs/             checkpoints, logs, imitation data (gitignored)
+tests/            pytest: bindings, env, encoder, model, PPO, card vectors
 ```
-
-Planned: `experiments/`.
 
 ## Setup (Windows)
 
@@ -49,7 +67,8 @@ cd bindings && maturin develop --profile server-release && cd ..
 pytest tests
 ```
 
-The bindings are built `abi3-py311`, so one build works on any CPython 3.11+.
+The bindings are built `abi3-py311`, so one build works on any CPython 3.11+. For training, install PyTorch with
+CUDA: `pip install torch --index-url https://download.pytorch.org/whl/cu128`.
 
 ## Running games from the command line
 
@@ -89,30 +108,121 @@ python scripts/play_games.py --games 20 --p0 random --p1 VeryEasy
 python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-Green Landfall" --deck1 "Dimir Midrange"
 ```
 
-## Training the agent (Mono-Green mirror)
+## How Scry works
 
-The agent is **Scry** (`mtgrl/model.py`): a small transformer (~1.2M parameters) over the cards it can see.
-It scores each legal action and predicts its P(win). Install PyTorch with CUDA first:
-`pip install torch --index-url https://download.pytorch.org/whl/cu128`.
+**What it sees.** `Game.encode(player)` (Rust) gives 17 global numbers (life totals, hand and library sizes, ...),
+the phase, and one 25-number row per visible object (tapped, power, toughness, counters, zone, controller, ...).
+Visible means the public zones plus the player's own hand: never either library or the opponent's hand, whose
+sizes are only counts.
+
+**Network** (`mtgrl/model.py`, 3-layer pre-norm transformer, d=128, 4 heads):
+- **Tokens:** one global token (global numbers + phase + what the engine is waiting for), plus one token per
+  visible object (its card's embedding + its projected features).
+- **Card embedding:** in the current `vectors` mode, each card is described by `data/card_vectors.npz`:
+  - a Qwen3-Embedding-8B embedding of its rules text, PCA to 256 dims;
+  - a multi-hot over 1,337 rule tokens parsed by the engine;
+  - colors, legendary, token;
+  - plus a learned per-card ID embedding that starts at zero and is dropped 50% of the time in training.
+
+  A card never seen in training is still described by what it does. The older `hash` mode learns one embedding
+  per hashed card name.
+- **Policy:** each legal action is turned into hashed tokens (action type, choices), pointers to the visible
+  objects it mentions (their transformer outputs are pooled), cards it offers that aren't visible (e.g. a
+  library search), and a few numbers. An MLP scores [global token; action], and a softmax runs over the legal
+  actions, so any number of actions works.
+- **Value:** an MLP on the global token gives P(win) for the player deciding.
+- **Size:** 1.70M parameters in `vectors` mode (0.78M of them per-card IDs); 1.24M in `hash` mode.
+
+**Training pipeline:**
+1. **Imitation warm start.** The built-in AI (Easy) plays itself (`gen_imitation.py`; with several decks, each game
+   is a random pair of them). Scry learns its move
+   (cross-entropy) and who went on to win (value). Validation holds out whole games, and the best epoch is kept,
+   because the value head starts memorizing after one epoch.
+2. **PPO against the built-in AI** (`train_rl.py`):
+   - Each iteration plays 224 games with sampled moves on 14 worker processes, then updates (3 epochs,
+     minibatch 512, clip 0.2, lr 1e-4, entropy 0.01).
+   - Advantages use GAE (λ 0.95) over the agent's own decisions.
+   - The value head is trained on the TD(λ) return (`--value-target lambda`) or on the final result
+     (`outcome`, the default).
+   - After 3 straight iterations at ≥60%, the opponent moves up a difficulty.
+3. **Multi-deck training:**
+   - `--decks` sets the training pool. With `--pairing mirror`, each game is one training deck against itself.
+   - `--eval-decks` adds held-out decks to the periodic evals.
 
 ```bash
-python scripts/gen_imitation.py --games 2500 --difficulty Easy     # built-in AI vs itself -> runs/imitation/easy.pkl
-python scripts/train_imitation.py                                  # warm start -> runs/imitation/model.pt
-python scripts/train_rl.py --init runs/imitation/model.pt --hours 8   # PPO vs the built-in AI -> runs/rl/
-python scripts/train_rl.py --resume --hours 8                      # continue a run
-python scripts/evaluate.py --agent net --checkpoint runs/rl/latest.pt --games 200 --out results/final_eval.json
-python scripts/plot_results.py                                     # results/*.png
+DECKS=("Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard")
+python scripts/build_card_vectors.py      # data/card_vectors.npz (already committed; needs the 16 GB model)
+python scripts/gen_imitation.py --games 3000 --difficulty Easy --decks "${DECKS[@]}" --out runs/imitation/multi5_easy.pkl
+python scripts/train_imitation.py --data runs/imitation/multi5_easy.pkl --out runs/multi5/imitation_vectors.pt
+python scripts/train_rl.py --init runs/multi5/imitation_vectors.pt --out runs/multi5/rl_vectors --hours 12 \
+    --value-target lambda --pairing mirror --decks "${DECKS[@]}" \
+    --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy \
+    --eval-games 150 --eval-every 10
+# continue a run: the same command with --resume instead of --init
+python scripts/evaluate.py --agent net --checkpoint runs/multi5/rl_vectors/latest.pt --opponents Easy \
+    --decks "Mono-Green Landfall" "Azorius Control" --games 160 --out results/heldout_rl.json
+python scripts/calibrate.py --raw results/snapshot_eval.npz --out results/calibration_fit.json
+python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ \
+    --held-out "Mono-Green Landfall" "Azorius Control"
 ```
 
-- **RL loop:** each iteration plays 224 games against the built-in AI, updates with PPO, and re-evaluates
-  against VeryEasy/Easy (every 5 iterations) and Medium (every 15) on fixed seeds. After three straight
-  iterations at a ≥60% win rate it moves up to the next difficulty.
-- **Reward:** game result only (+1 / −1), so the value head stays a calibrated P(win). Aborted games (e.g.
-  the agent looping) count as losses.
-- **Workers:** each loads a card database cut down to the mirror deck (`runs/cards/`). It plays identically
-  to the full database (tested) and needs ~50 MB per process instead of ~1 GB.
-- **Hidden information:** the agent only sees `Game.encode` (public zones + its own hand). The Monte Carlo
-  baseline (`--agent mc`) searches over `Game.determinize` worlds, so it doesn't peek either.
+The single-deck Mono-Green pipeline is the same commands with the defaults (no `--decks`): `gen_imitation.py`,
+`train_imitation.py --card-features hash`, `train_rl.py --init runs/imitation/model.pt` (writes `runs/rl/`).
+Stop a background run with `taskkill /T /F /PID <pid>`; `/T` matters because the venv's `python.exe` is a
+launcher with 14 workers under it.
+
+## How we measure improvement
+
+- **Fixed evaluation games.** Every agent plays the same seeds (evals start at seed 50,000,000 or 70,000,000;
+  training starts at 0), alternating seats, with greedy moves. Each result is a win rate with a 95% Wilson
+  interval: 100 games is about ±10 points, 160 games ±8. A difference inside the intervals is treated as noise.
+- **Baselines:**
+  - random legal moves;
+  - flat Monte Carlo search over determinized worlds (no learning);
+  - the imitation model (RL iteration 0);
+  - the built-in AI's difficulties played against each other, which shows which opponent is a meaningful target.
+- **Held-out decks.** The multi-deck runs are evaluated in the mirror of decks they never trained on:
+  - Mono-Green Landfall shares 1 card with the training decks;
+  - Azorius Control shares 4.
+
+  These measure whether training on some cards transfers to others.
+- **Watched during RL:** the training win rate per iteration (sampled moves, noisier than evals) and the value
+  head's Brier score on fresh games. The value head's Brier is an early warning: at about the base rate (0.25),
+  PPO has no useful baseline.
+- **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
+  games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
+- **Tests.** `pytest tests` (19) covers the bindings, hidden-information guarantees, encoder, model, PPO pieces,
+  card vectors, and that the subset card database plays identically to the full one.
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| phase-rs as the engine, with our own PyO3 bindings | Open, actively maintained, 97.6% Standard coverage, built-in AI tiers to benchmark against. It has no Python API (only WASM/WebSocket), so the bindings were written from scratch. |
+| Engine calls on a 64 MB-stack worker thread | The engine assumes a 16 MB stack; on Windows the main thread has 1 MB and overflowed. |
+| Compact state encoder in Rust (`Game.encode`) | The full JSON observation is ~125 KB per step (~1.3 s per game). Numbers straight from Rust are far cheaper. |
+| Hidden information enforced in the bindings | `encode` never includes libraries or the opponent's hand. `offered_names` only names cards a legal action offers. Search uses `determinize` (opponent's unknown cards resampled), not `copy`. |
+| A set of card tokens + scoring each legal action | Boards and action lists vary in size; scoring actions by pointing at card encodings handles any number of them. |
+| Card vectors (text embedding + parsed rules) rather than card IDs | IDs only mean something for cards seen in training. Vectors let a new card borrow from similar ones, which doubled the held-out Mono-Green win rate (14% -> 31%). The ID embedding starts at zero and is dropped half the time, so the model can't lean on it. |
+| Imitation before RL | Random play wins ~7%, too rarely for PPO to start from. Copying the Easy AI starts at ~59% in the Mono-Green mirror. |
+| Reward is only the game result (+1 / −1) | The value head stays a P(win), which is what the project reports. Aborted games (loops, turn cap) count as losses so stalling can't pay. Games the engine breaks are dropped, since they're not the agent's fault. |
+| Built-in AI ladder as the opponent, promotion at ≥60% | A fixed, reproducible opponent that gets harder as the agent improves. Self-play is a later option. |
+| Mirror pairing for multi-deck RL | With random pairings the result mostly reflects which deck is favored, which Scry can't see; that run didn't learn. In mirrors only play decides the game. |
+| TD(λ) value target | Trained on the final result, the value head memorizes each batch's games. It fell to base-rate accuracy on new games (Brier ~0.24) and GAE stopped crediting early decisions. The λ return varies within a game: Brier fell to ~0.18 within a few iterations. |
+| 14 worker processes, each with a subset card database | Simulation is CPU-bound. The full card database is ~1 GB per process and ran Windows out of commit space; the subset is ~50 MB and plays identically (tested). |
+| Per-game timeouts and width-bounded batches | ~0.4% of games panic or hang inside the engine; the pool kills and replaces those workers. Some decisions have 300+ actions; splitting batches by width cut a training step from 1,070 ms to 78 ms. |
+
+## Results so far
+
+Full tables are in [HISTORY.md](HISTORY.md).
+- **Mono-Green mirror, single deck.** Imitation followed by 15 PPO iterations (~3,400 games) took Scry from 59%
+  to 72% vs Easy and from 49% to 67% vs Hard.
+  - The value head ranks positions well but is overconfident. Platt scaling cuts the Brier score from 0.209 to
+    0.151 (base rate 0.189).
+- **Decks never trained on.** Imitation on 5 decks with card vectors wins 31% on Mono-Green, vs 14% with card
+  names only and 5% for random play.
+  - Multi-deck PPO lifted the training win rate from 39% to 54%, then plateaued. That led to the TD(λ) value
+    fix; a 12-hour run with it is in progress.
 
 ## Commits
 
