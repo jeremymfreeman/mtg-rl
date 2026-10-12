@@ -44,6 +44,23 @@ def read_jsonl(path: Path) -> list[dict]:
 CATEGORICAL = list(SERIES.values())  # fixed slot order
 
 
+def setting_changes(run: Path) -> list[tuple[int, str]]:
+    """Iterations after which the run's training settings changed (rows before the field existed used "outcome")."""
+    changes, prev = [], "outcome"
+    for r in read_jsonl(run / "metrics.jsonl"):
+        target = r.get("value_target", "outcome")
+        if target != prev:
+            changes.append((r["iteration"] - 1, "value target -> TD(λ)" if target == "lambda" else f"value target -> {target}"))
+        prev = target
+    return changes
+
+
+def mark(ax, x: float, text: str) -> None:
+    ax.axvline(x, color=GRID, linewidth=1)
+    ax.annotate(text, (x, 0.02), xytext=(3, 0), textcoords="offset points", rotation=90, va="bottom", color=TEXT_2,
+                fontsize=8)
+
+
 def learning_curve(run: Path, out: Path, filename: str = "learning_curve.png", held_out: tuple = ()) -> None:
     """One line per opponent, or per deck when the run evaluates on several decks (held-out decks marked)."""
     evals = read_jsonl(run / "evals.jsonl")
@@ -76,9 +93,9 @@ def learning_curve(run: Path, out: Path, filename: str = "learning_curve.png", h
     ax.axhline(0.5, color=TEXT_2, linewidth=1, linestyle=(0, (4, 4)))
     ax.set_xlim(-0.5, max(1, max(e["iteration"] for e in evals)) + 0.5)
     for p in state.get("promotions", []):
-        ax.axvline(p["iteration"], color=GRID, linewidth=1)
-        ax.annotate(f"opponent -> {p['to']}", (p["iteration"], 0.02), xytext=(3, 0), textcoords="offset points",
-                    rotation=90, va="bottom", color=TEXT_2, fontsize=8)
+        mark(ax, p["iteration"], f"opponent -> {p['to']}")
+    for it, text in setting_changes(run):
+        mark(ax, it, text)
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     style(ax, title, "PPO iteration", "win rate")
@@ -104,6 +121,8 @@ def training_curve(run: Path, out: Path, filename: str = "training_win_rate.png"
     if len(y) > k:
         smooth = np.convolve(y, np.ones(k) / k, mode="valid")
         ax.plot(x[k - 1:], smooth, color=TEXT_2, linewidth=2, label=f"{k}-iteration mean")
+    for it, text in setting_changes(run):
+        mark(ax, it, text)
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     style(ax, "Training games: win rate per PPO iteration (sampled actions)", "PPO iteration", "win rate")
