@@ -116,13 +116,39 @@ def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, s
     return result
 
 
+CANCEL = '{"type":"CancelCast"}'
+
+
+def dead_end_casts(game: Game, seat: int, actions: list[str]) -> set[int]:
+    """Casts and activations the engine lists but that can only be cancelled, e.g. a modal spell with no legal
+    target for any mode (Get Out with no creature or enchantment spell on the stack and none of ours in play).
+    Each is tried on a copy of the game, so the engine's own targeting rules decide."""
+    dead = set()
+    for i, a in enumerate(actions):
+        if '"type":"CastSpell"' not in a and '"type":"ActivateAbility"' not in a:
+            continue
+        probe = game.copy()
+        try:
+            probe.apply(i)
+        except ValueError:  # rejected outright
+            dead.add(i)
+            continue
+        except RuntimeError:  # engine panic: leave it to the real game
+            continue
+        if probe.acting_player() == seat and probe.legal_actions() == [CANCEL]:
+            dead.add(i)
+    return dead
+
+
 def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult) -> None:
     banned: set[int] = set()
     decisions = 0
     # A cast that ends in CancelCast puts the game back where it was, so a greedy policy can repeat it until
-    # the decision cap. Casts cancelled from a priority state are banned there until that state changes.
+    # the decision cap. At each priority state, casts that can only be cancelled are hidden, and casts the agent
+    # cancelled itself (e.g. at an X choice) are banned until that state changes.
+    state_at = None  # (turn, legal actions) of the last priority state
+    dead: set[int] = set()
     cancelled: set[str] = set()
-    cancelled_at = None  # (turn, legal actions) of the priority state they were cancelled from
     casting = None  # the agent's last action at priority
     while not game.is_terminal():
         seat = game.acting_player()
@@ -147,9 +173,9 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
         at_priority = game.waiting_for() == "Priority"
         if at_priority:
             here = (game.turn(), tuple(actions))
-            if here != cancelled_at:
-                cancelled, cancelled_at = set(), here
-            banned |= {i for i, a in enumerate(actions) if a in cancelled}
+            if here != state_at:
+                state_at, dead, cancelled = here, dead_end_casts(game, seat, actions), set()
+            banned |= dead | {i for i, a in enumerate(actions) if a in cancelled}
         if decisions > MAX_AGENT_DECISIONS or len(banned) >= n:
             result.aborted = True
             break
@@ -165,7 +191,7 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
         banned.clear()
         if at_priority:
             casting = actions[idx]
-        elif actions[idx] == '{"type":"CancelCast"}' and casting is not None:
+        elif actions[idx] == CANCEL and casting is not None:
             cancelled.add(casting)
         if step is not None:
             result.steps.append(step)

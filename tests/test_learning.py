@@ -1,5 +1,6 @@
 """Tests for the learning stack: encoder (no hidden info), determinization, model, PPO, metrics, subset DB."""
 
+import copy
 import json
 import random
 
@@ -89,10 +90,11 @@ def test_untrained_net_plays_a_full_game():
 
 
 class CancelLoopGame:
-    """Priority offers a cast whose only follow-up is CancelCast (the Izzet eval loop) and a pass that ends the game."""
+    """Priority offers a pass (ends the game) and a cast that leads to CancelCast, either as the only option
+    ("forced": Get Out with no legal target) or next to a real choice ("chosen": cancelling at an X choice)."""
 
-    def __init__(self):
-        self.mode, self.over = "Priority", False
+    def __init__(self, kind):
+        self.kind, self.mode, self.over, self.casts = kind, "Priority", False, 0
 
     def is_terminal(self):
         return self.over
@@ -112,23 +114,32 @@ class CancelLoopGame:
     def legal_actions(self):
         if self.mode == "Priority":
             return ['{"type":"PassPriority"}', '{"type":"CastSpell","data":{"object_id":36}}']
-        return ['{"type":"CancelCast"}']
+        return ['{"type":"CancelCast"}'] + (['{"type":"ChooseX","data":{"value":0}}'] if self.kind == "chosen" else [])
 
     def num_legal_actions(self):
         return len(self.legal_actions())
 
+    def copy(self):
+        return copy.deepcopy(self)
+
     def apply(self, index):
         action = self.legal_actions()[index]
+        self.casts += "CastSpell" in action
         self.mode = "ModeChoice" if "CastSpell" in action else "Priority"
         self.over = "PassPriority" in action
 
 
-def test_cancelled_cast_is_not_retried():
-    def greedy(game, seat, banned):  # always casts when allowed, like the looping eval games
-        return (1 if 1 not in banned else 0), None
+@pytest.mark.parametrize("kind", ["forced", "chosen"])
+def test_cancelled_cast_is_not_retried(kind):
+    def greedy(game, seat, banned):  # casts whenever allowed, then cancels, like the looping eval games
+        if game.waiting_for() == "Priority":
+            return (1 if 1 not in banned else 0), None
+        return 0, None
 
-    result = play_vs_engine(CancelLoopGame(), greedy, 0, "Easy")
+    game = CancelLoopGame(kind)
+    result = play_vs_engine(game, greedy, 0, "Easy")
     assert not result.aborted and result.winner == 0
+    assert game.casts == (0 if kind == "forced" else 1)  # a cast that can only be cancelled is never offered
 
 
 def test_banned_actions_masked_in_batches(midgame):
