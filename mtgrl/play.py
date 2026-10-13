@@ -83,6 +83,8 @@ def net_policy(model, sample: bool = True, rng: random.Random | None = None) -> 
 
     def act(game: Game, seat: int, banned: set) -> tuple[int, Step]:
         decision = encode_decision(game, seat)
+        if banned:  # kept with the decision so PPO recomputes log-probs under the same mask
+            decision.meta["banned"] = sorted(banned)
         probs, value = policy_value(model, decision, banned)
         if sample:
             idx = rng.choices(range(len(probs)), weights=probs)[0]
@@ -117,6 +119,11 @@ def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, s
 def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult) -> None:
     banned: set[int] = set()
     decisions = 0
+    # A cast that ends in CancelCast puts the game back where it was, so a greedy policy can repeat it until
+    # the decision cap. Casts cancelled from a priority state are banned there until that state changes.
+    cancelled: set[str] = set()
+    cancelled_at = None  # (turn, legal actions) of the priority state they were cancelled from
+    casting = None  # the agent's last action at priority
     while not game.is_terminal():
         seat = game.acting_player()
         if seat is None or game.turn() > MAX_TURNS:
@@ -135,7 +142,14 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
             banned.clear()
             continue
         decisions += 1
-        n = game.num_legal_actions()
+        actions = game.legal_actions()
+        n = len(actions)
+        at_priority = game.waiting_for() == "Priority"
+        if at_priority:
+            here = (game.turn(), tuple(actions))
+            if here != cancelled_at:
+                cancelled, cancelled_at = set(), here
+            banned |= {i for i, a in enumerate(actions) if a in cancelled}
         if decisions > MAX_AGENT_DECISIONS or len(banned) >= n:
             result.aborted = True
             break
@@ -149,6 +163,10 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
             banned.add(idx)
             continue
         banned.clear()
+        if at_priority:
+            casting = actions[idx]
+        elif actions[idx] == '{"type":"CancelCast"}' and casting is not None:
+            cancelled.add(casting)
         if step is not None:
             result.steps.append(step)
 

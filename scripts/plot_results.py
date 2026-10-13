@@ -46,12 +46,14 @@ CATEGORICAL = list(SERIES.values())  # fixed slot order
 
 def setting_changes(run: Path) -> list[tuple[int, str]]:
     """Iterations after which the run's training settings changed (rows before the field existed used "outcome")."""
-    changes, prev = [], "outcome"
+    changes, prev, guard = [], "outcome", False
     for r in read_jsonl(run / "metrics.jsonl"):
         target = r.get("value_target", "outcome")
         if target != prev:
             changes.append((r["iteration"] - 1, "value target -> TD(λ)" if target == "lambda" else f"value target -> {target}"))
-        prev = target
+        if r.get("cancel_guard") and not guard:
+            changes.append((r["iteration"] - 1, "cast-cancel loop guard"))
+        prev, guard = target, guard or r.get("cancel_guard", False)
     return changes
 
 

@@ -178,6 +178,7 @@ def collate(decisions: list[Decision], device: str | torch.device = "cpu") -> di
         out["act_cards"][i, :m] = d.act_cards
         out["act_feats"][i, :m] = d.act_feats
         out["act_mask"][i, :m] = True
+        out["act_mask"][i, d.meta.get("banned", [])] = False
     return {k: torch.from_numpy(v).to(device, non_blocking=True) for k, v in out.items()}
 
 

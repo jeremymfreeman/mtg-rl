@@ -88,6 +88,56 @@ def test_untrained_net_plays_a_full_game():
     assert result.winner in (0, 1) and not result.aborted and result.steps
 
 
+class CancelLoopGame:
+    """Priority offers a cast whose only follow-up is CancelCast (the Izzet eval loop) and a pass that ends the game."""
+
+    def __init__(self):
+        self.mode, self.over = "Priority", False
+
+    def is_terminal(self):
+        return self.over
+
+    def acting_player(self):
+        return 0
+
+    def turn(self):
+        return 5
+
+    def winner(self):
+        return 0 if self.over else None
+
+    def waiting_for(self):
+        return self.mode
+
+    def legal_actions(self):
+        if self.mode == "Priority":
+            return ['{"type":"PassPriority"}', '{"type":"CastSpell","data":{"object_id":36}}']
+        return ['{"type":"CancelCast"}']
+
+    def num_legal_actions(self):
+        return len(self.legal_actions())
+
+    def apply(self, index):
+        action = self.legal_actions()[index]
+        self.mode = "ModeChoice" if "CastSpell" in action else "Priority"
+        self.over = "PassPriority" in action
+
+
+def test_cancelled_cast_is_not_retried():
+    def greedy(game, seat, banned):  # always casts when allowed, like the looping eval games
+        return (1 if 1 not in banned else 0), None
+
+    result = play_vs_engine(CancelLoopGame(), greedy, 0, "Easy")
+    assert not result.aborted and result.winner == 0
+
+
+def test_banned_actions_masked_in_batches(midgame):
+    decision = encode_decision(midgame, midgame.acting_player())
+    decision.meta["banned"] = [0]
+    mask = collate([decision])["act_mask"][0]
+    assert not mask[0] and mask[1 : decision.num_actions].all()
+
+
 def test_gae_signs():
     steps = [Step(None, 0, 0.0, 0.5, 1) for _ in range(4)]
     won = advantages(GameResult(0, 0, "x", 0, 10, steps=steps), 0.95)

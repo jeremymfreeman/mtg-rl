@@ -163,6 +163,7 @@ def main() -> None:
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
                    "play_s": round(t_play), "total_s": round(time.time() - t0), "value_target": args.value_target,
+                   "cancel_guard": True,  # games played with the CancelCast loop guard (mtgrl/play.py)
                    **stats}
             metrics.write(json.dumps(row) + "\n")
             metrics.flush()
