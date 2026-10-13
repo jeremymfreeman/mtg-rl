@@ -54,7 +54,7 @@ if ($hours -lt 0.5) {
 
 $hoursArg = ([math]::Round($hours, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
 $trainArgs = "scripts/train_rl.py --out $runDir --resume --hours $hoursArg --value-target lambda --pairing mirror " +
-    "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Easy --eval-games 150 --eval-every 10"
+    "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 150 --eval-every 10 --slow-eval-every 10"
 $stamp = Get-Date -Format 'yyyyMMdd'
 $out = Join-Path $logDir "rl-multi5-$stamp.log"
 $err = Join-Path $logDir "rl-multi5-$stamp.err"
@@ -76,7 +76,7 @@ Say "training exited with code $($p.ExitCode): iterations $startIter -> $endIter
 # Refresh the committed copies of this run's numbers and its plots (left uncommitted for review).
 Copy-Item "$runDir/metrics.jsonl" 'results/multi5_rl_vectors_metrics.jsonl'
 Copy-Item "$runDir/evals.jsonl" 'results/multi5_rl_vectors_evals.jsonl'
-$plotArgs = "scripts/plot_results.py --run $runDir --calibration none --prefix multi5_ --held-out $(Quote $heldOut)"
+$plotArgs = "scripts/plot_results.py --run $runDir --calibration none --prefix multi5_ --opponent Hard --held-out $(Quote $heldOut)"
 $plot = Start-Process -FilePath $python -ArgumentList $plotArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru `
     -Wait -RedirectStandardOutput (Join-Path $logDir 'nightly-plots.log') -RedirectStandardError (Join-Path $logDir 'nightly-plots.err')
 Say "plots refreshed (exit code $($plot.ExitCode))"

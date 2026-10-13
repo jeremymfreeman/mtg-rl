@@ -63,16 +63,21 @@ def mark(ax, x: float, text: str) -> None:
                 fontsize=8)
 
 
-def learning_curve(run: Path, out: Path, filename: str = "learning_curve.png", held_out: tuple = ()) -> None:
-    """One line per opponent, or per deck when the run evaluates on several decks (held-out decks marked)."""
+def learning_curve(run: Path, out: Path, filename: str = "learning_curve.png", held_out: tuple = (),
+                   opponent: str | None = None) -> None:
+    """One line per opponent, or per deck when the run evaluates on several decks (held-out decks marked). With
+    several decks only one opponent is plotted: `opponent`, or the one the latest eval played."""
     evals = read_jsonl(run / "evals.jsonl")
     if not evals:
         return
     state = json.loads((run / "state.json").read_text()) if (run / "state.json").exists() else {}
     decks = list(dict.fromkeys(e.get("deck") for e in evals if e.get("deck")))
     if len(decks) > 1:
-        series = [(d, f"{d} (held out)" if d in held_out else f"{d} (trained)", "deck") for d in decks]
-        title = f"Win rate vs the {evals[0]['opponent']} AI by deck during RL (greedy, fixed seeds, 95% CI)"
+        opponent = opponent or evals[-1]["opponent"]
+        evals = [e for e in evals if e["opponent"] == opponent]
+        series = [(d, f"{d} (held out)" if d in held_out else f"{d} (trained)", "deck") for d in decks
+                  if any(e.get("deck") == d for e in evals)]
+        title = f"Win rate vs the {opponent} AI by deck during RL (greedy, fixed seeds, 95% CI)"
     else:
         series = [(o, o, "opponent") for o in SERIES if any(e["opponent"] == o for e in evals)]
         title = "Win rate vs the built-in AI during RL (greedy play, fixed seeds, 95% CI)"
@@ -166,10 +171,11 @@ def main() -> None:
     ap.add_argument("--out", default="results")
     ap.add_argument("--prefix", default="", help="prefix for output file names (e.g. multi5_)")
     ap.add_argument("--held-out", nargs="*", default=[], help="eval decks the run never trained on")
+    ap.add_argument("--opponent", help="multi-deck runs: plot evals against this AI (default: the latest eval's)")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    learning_curve(Path(args.run), out, f"{args.prefix}learning_curve.png", tuple(args.held_out))
+    learning_curve(Path(args.run), out, f"{args.prefix}learning_curve.png", tuple(args.held_out), args.opponent)
     training_curve(Path(args.run), out, f"{args.prefix}training_win_rate.png")
     calibration_plot(Path(args.calibration), out)
     print("wrote plots to", out, file=sys.stderr)
