@@ -213,3 +213,102 @@ held-out decks are within noise of before.
 - To make unattended stops safe, `train_rl.py` now writes `state.json` (and the optimizer) atomically, right
   after each checkpoint and before the evals. The Oct 8 shutdown, which hit during an eval, can no longer cause a
   repeated iteration.
+
+**Rest of the long run (iterations 61–208).** Training stayed ahead of the opponent and the curriculum moved it
+up twice: Easy → Medium after iteration 90 and Medium → Hard after iteration 161 (3 straight iterations at
+≥60%). Against Hard it settled at ~55–57%. The run stopped at iteration 208 (20:58).
+
+| Iterations | 61–70 | 71–80 | 81–90 | 91–100 | 121–130 | 151–160 | 181–190 | 201–208 |
+|---|---|---|---|---|---|---|---|---|
+| Opponent | Easy | Easy | Easy | Medium | Medium | Medium | Hard | Hard |
+| Training win rate | 53.8% | 58.5% | 60.4% | 57.2% | 57.6% | 57.3% | 57.0% | 57.7% |
+| Value Brier | 0.192 | 0.178 | 0.171 | 0.162 | 0.148 | 0.145 | 0.156 | 0.170 |
+
+Greedy evals vs Easy (150 games per deck; aborted games count as losses):
+
+| Iteration | 70 | 100 | 130 | 160 | 190 | 200 |
+|---|---|---|---|---|---|---|
+| Mono-Green (held out) | 32.0% | 30.7% | 32.0% | 33.3% | 38.0% | 40.7% |
+| Azorius (held out) | 45.5% | 67.1% | 83.8% | 82.3% | 86.5% | 65.8% |
+| Izzet (trained) | 54.7% | 61.3% | 68.7% | 63.3% | 58.7% | 56.7% |
+| Izzet aborted | 0 | 0 | 4 | 9 | 20 | 21 |
+
+Azorius, a held-out deck, went from 45% to 80–87% and its games got shorter (~41 → ~28 turns). Mono-Green stayed
+flat. Izzet's aborted games started climbing from iteration 130.
+
+## 2026-10-13: first nightly run and the cast-cancel loop
+
+**Nightly run.** The scheduled task started at 22:00 as planned and ran iterations 208 → 267 against Hard
+(exit code 0 at 06:51, plots refreshed). Training held at ~57–59% vs Hard with value Brier ~0.15, but the greedy
+evals fell apart:
+
+| Iteration | 210 | 220 | 230 | 240 | 250 | 260 |
+|---|---|---|---|---|---|---|
+| Mono-Green | 36.0% | 34.0% | 27.3% | 30.0% | 30.0% | 21.3% |
+| Azorius | 61.0% | 68.0% | 76.5% | 60.1% | 70.9% | 58.8% |
+| Izzet | 51.3% | 51.3% | 49.3% | 54.0% | 46.0% | 39.3% |
+| Aborted (Izzet / Azorius / Mono-Green) | 44 / 3 / 0 | 43 / 3 / 2 | 49 / 0 / 1 | 40 / 19 / 0 | 55 / 9 / 0 | 71 / 29 / 9 |
+
+**Cause.** Replaying the iteration-260 Izzet eval games: 15 of 24 hit the 1,500-decision cap, all in the same
+loop. Scry casts a spell, the cast ends in `CancelCast` and the game returns to the same priority state, so the
+greedy policy casts it again. Two variants:
+- Forced: the spell is listed as castable, but its mode choice offers only `CancelCast` (no legal mode).
+- Chosen: Scry picks the target, then picks `CancelCast` at the X-value choice.
+
+Sampled training games escape the loop by chance (≤1 aborted game per iteration), so training never paid for it;
+greedy evals play the same top move every time. As the policy sharpened under Hard, more eval games got stuck,
+and they count as losses. That explains most of Izzet's decline, but not all of Azorius's: at iterations 200–220
+it lost 20 points with only 3 aborts per eval and longer games (~36 turns vs ~29).
+
+**Fix** (`d8e38c5`).
+- `_play_vs_engine` remembers casts that ended in `CancelCast` and bans them at the priority state they came
+  from, until that state (turn + legal actions) changes. This applies to training and evals.
+- Banned actions are now stored in `decision.meta` and masked in `collate`. Before, PPO recomputed log-probs
+  without the mask the policy had sampled under (this already happened for engine-rejected actions).
+- Metrics rows carry `cancel_guard`, and plots mark the iteration it starts.
+- Two new tests (21 pass); the loop test fails on the old code.
+
+Check: the same Izzet eval seeds with iteration 267 and the fix: 48 games, 0 aborted, 70.8% won.
+
+**Which spells.** In 3 of 4 looping games it was Get Out ("Counter target creature or enchantment spell" or
+"Return one or two target creatures and/or enchantments you own to your hand"). With no such spell on the stack
+and none of Scry's own creatures or enchantments in play, neither mode has a legal target, but the engine still
+lists the cast at priority and only finds out at the mode choice. Scry can't tell from the action that it's a
+dead end, and in sampled training it costs nothing (the game just comes back), so nothing taught it to avoid it.
+The 4th was Traumatic Critique (X damage, draw 2, discard 1) with X at most 1, where Scry chose `CancelCast` over
+X = 0 or 1.
+
+**Dead-end probe.** Rather than parse each spell's targeting rules (which the engine already implements), every
+cast or activation listed at a priority state is tried once on a copy of the game. If the only follow-up is
+`CancelCast`, it is hidden from Scry for that state. This handles Get Out-style casts before Scry sees them; the
+ban-after-cancel rule still covers casts Scry cancels itself. Cost: ~7 ms per probe, ~0.33 probes per agent
+decision (~10% more time per decision). In 6 Izzet games, 23 of 365 probed casts were dead ends.
+
+## 2026-10-14: Hard-only tracking and the second nightly run
+
+**Hard only.** With three opponents in the plots it was hard to see whether anything improved, so from now on the
+multi-deck run is trained and judged against Hard only (`36bc5e9`). The nightly evals play 150 games per held-out
+deck against Hard every 10 iterations, and the plots filter to one opponent (`plot_results.py --opponent`).
+
+**Comparison stopped.** A daytime run to evaluate iterations 0, 160 and 267 against Hard (300 games per deck) was
+stopped by Claude Code because the PC ran out of memory. Hard-AI eval workers took ~1.5 GB each (~22.5 GB for 16
+processes, even with the small card database), and free commit memory fell to ~1 GB. It produced no results, so
+there is still no iteration-0 baseline against Hard.
+
+**Nightly run.** Iterations 267 → 302 (exit code 0 at 06:46), the first night with the loop fix and dead-end
+probe. Training against Hard stayed flat: 59.9%, 58.4%, 57.9% and 56.6% over iterations 268–277, 278–287, 288–297
+and 298–302, value Brier ~0.145. Greedy evals against Hard (150 games per deck; Azorius drops 4–6 engine errors):
+
+| Iteration | 270 | 280 | 290 | 300 |
+|---|---|---|---|---|
+| Mono-Green | 42.7% | 42.0% | 37.3% | 46.7% |
+| Azorius | 76.6% | 76.0% | 72.9% | 83.3% |
+| Izzet | 68.0% | 62.7% | 66.0% | 67.3% |
+| Aborted | 0 | 1 | 1 | 0 |
+
+- The loop is gone: 2 aborted games in 1,779, against 109 in about 450 at iteration 260 vs Easy.
+- Nothing moved beyond noise (95% intervals are about ±8 points per deck).
+- The value head is calibrated on the training deck in the eval (Izzet, ECE 0.03–0.05) but not on the held-out
+  decks (Mono-Green ECE 0.25–0.40, Azorius 0.23–0.36).
+- Cost: each Hard eval took 69–92 minutes, about 5.4 of the 8.75 hours. The night ran 35 iterations instead of
+  59; the training iterations themselves averaged 347 s (412 s the night before).
