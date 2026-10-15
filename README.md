@@ -167,12 +167,15 @@ sizes are only counts.
      (`outcome`, the default).
    - After 3 straight iterations at ≥60%, the opponent moves up a difficulty.
 3. **Multi-deck training:**
-   - `--decks` sets the training pool. With `--pairing mirror`, each game is one training deck against itself.
+   - `--decks` sets the training pool. Decks come from all of phase-rs's feeds: Standard decks by name, others
+     with their format, e.g. `"Pioneer: Izzet Phoenix"`.
+   - With `--pairing mirror`, each game is one training deck against itself.
    - `--eval-decks` adds held-out decks to the periodic evals.
 
 ```bash
 DECKS=("Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard")
 python scripts/build_card_vectors.py      # data/card_vectors.npz (already committed; needs the 16 GB model)
+python scripts/extend_card_vectors.py     # add rows for cards in every supported deck of every feed
 python scripts/gen_imitation.py --games 3000 --difficulty Easy --decks "${DECKS[@]}" --out runs/imitation/multi5_easy.pkl
 python scripts/train_imitation.py --data runs/imitation/multi5_easy.pkl --out runs/multi5/imitation_vectors.pt
 python scripts/train_rl.py --init runs/multi5/imitation_vectors.pt --out runs/multi5/rl_vectors --hours 12 \
@@ -218,7 +221,7 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (23) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
+- **Tests.** `pytest tests` (24) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
   card vectors, and that the subset card database plays identically to the full one.
 
 ## Design decisions

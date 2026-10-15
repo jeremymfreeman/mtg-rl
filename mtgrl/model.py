@@ -66,6 +66,29 @@ class CardEncoder(nn.Module):
         nn.init.zeros_(self.ids.weight)
         self.id_dropout = cfg.id_dropout
 
+    def extend(self, table) -> int:
+        """Grow to a card table with rows appended (scripts/extend_card_vectors.py): existing rows must be
+        unchanged; new cards get their vectors and a zero ID embedding (so they start as "seen nothing").
+        Returns the number of rows added."""
+        old, new = self.text.shape[0], table.text.shape[0]
+        if new <= old:
+            return 0
+        device = self.text.device
+        same = (np.allclose(table.text[:old], self.text.cpu().numpy(), atol=1e-3)
+                and np.array_equal(table.rules[:old], self.rules.cpu().numpy())
+                and np.allclose(table.extra[:old], self.extra.cpu().numpy()))
+        if not same:
+            raise ValueError("data/card_vectors.npz changed existing rows; this checkpoint can't use it")
+        self.text = torch.from_numpy(table.text).to(device)
+        self.rules = torch.from_numpy(table.rules).to(device)
+        self.extra = torch.from_numpy(table.extra).to(device)
+        ids = nn.Embedding(new, self.ids.embedding_dim).to(device)
+        with torch.no_grad():
+            ids.weight.zero_()
+            ids.weight[:old] = self.ids.weight
+        self.ids = ids
+        return new - old
+
     def forward(self, rows: torch.Tensor) -> torch.Tensor:
         # Project the whole table once (~6k rows), then look rows up. Same result as projecting each gathered
         # row, without materializing a [batch, cards, 1337] rules tensor (that overflowed an 8 GB GPU).
@@ -191,6 +214,12 @@ def load(path, device: str | torch.device = "cpu") -> tuple[Scry, dict]:
     # Checkpoints from before card vectors have no card_features key: they used hashed card names.
     model = Scry(ModelConfig(**{"card_features": "hash", **ckpt["config"]})).to(device)
     model.load_state_dict(ckpt["state_dict"])
+    if model.cfg.card_features == "vectors":  # the card table on disk may have grown since this was saved
+        from mtgrl.cards import card_table
+
+        table = card_table()
+        if table is not None and model.cards.extend(table):
+            model.cfg.card_rows = len(table)
     return model, ckpt
 
 

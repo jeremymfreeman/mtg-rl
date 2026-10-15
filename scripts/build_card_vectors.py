@@ -137,16 +137,19 @@ def standard_tokens(cards: dict) -> dict[str, list[dict]]:
     return tokens
 
 
-def embed(texts: list[str], model_name: str, batch: int, gpu_gib: float) -> np.ndarray:
+def embed(texts: list[str], model_name: str, batch: int, gpu_gib: float, cpu_gib: float = 48,
+          offload_dir: str | None = None) -> np.ndarray:
     """Qwen3-Embedding usage per its model card: instruction prompt, left padding, last-token pooling, L2 norm.
-    Full bf16 weights; layers that don't fit in `gpu_gib` of VRAM are offloaded to RAM (exact, just slower)."""
+    Full bf16 weights; layers that don't fit in `gpu_gib` of VRAM are offloaded to RAM (up to `cpu_gib`), then
+    to disk (`offload_dir`). Exact either way, just slower."""
     import torch
     import torch.nn.functional as F
     from transformers import AutoModel, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="left")
     model = AutoModel.from_pretrained(model_name, dtype=torch.bfloat16, device_map="auto",
-                                      max_memory={0: f"{gpu_gib}GiB", "cpu": "48GiB"}).eval()
+                                      max_memory={0: f"{gpu_gib}GiB", "cpu": f"{cpu_gib}GiB"},
+                                      offload_folder=offload_dir).eval()
     device = next(model.parameters()).device
     prompt = f"Instruct: {INSTRUCTION}\nQuery: "
     order = np.argsort([len(t) for t in texts])  # similar lengths per batch = less padding

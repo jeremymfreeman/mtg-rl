@@ -50,6 +50,16 @@ def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRRO
             "brier": cal.get("brier"), "ece": cal.get("ece")}
 
 
+def grow_optimizer_state(opt) -> None:
+    """After the card table grew (mtgrl.model.load), pad the card ID embedding's Adam moments with zeros for the
+    new rows, as if those rows had never had a gradient."""
+    for p, st in opt.state.items():
+        for key in ("exp_avg", "exp_avg_sq"):
+            m = st.get(key)
+            if m is not None and m.shape != p.shape and m.shape[1:] == p.shape[1:] and m.shape[0] < p.shape[0]:
+                st[key] = torch.cat([m, m.new_zeros((p.shape[0] - m.shape[0], *m.shape[1:]))])
+
+
 def write_state(path: Path, state: dict) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state, indent=2))
@@ -102,6 +112,7 @@ def main() -> None:
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=0.0)
     if args.resume and (out / "optimizer.pt").exists():
         opt.load_state_dict(torch.load(out / "optimizer.pt", map_location=device))
+        grow_optimizer_state(opt)
 
     eval_decks = args.eval_decks or args.decks
     deadline = time.time() + args.hours * 3600

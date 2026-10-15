@@ -83,6 +83,31 @@ def test_card_vectors_cover_the_mirror_deck(midgame, tmp_path):
     assert loaded.cfg.card_features == "vectors"
 
 
+def test_card_table_can_grow():
+    """New cards appended to the table: existing cards encode exactly as before, new ones start with a zero ID
+    embedding, and a table whose existing rows changed is refused."""
+    table = card_table()
+    if table is None:
+        pytest.skip("data/card_vectors.npz not built")
+    model = Scry(ModelConfig(card_features="vectors")).eval()
+    with torch.no_grad():
+        model.cards.ids.weight.normal_()
+    rows = torch.tensor([[1, 2, len(table) - 1]])
+    before = model.cards(rows)
+    grown = copy.copy(table)
+    grown.text = np.vstack([table.text, np.ones((3, table.text.shape[1]), np.float32)])
+    grown.rules = np.vstack([table.rules, np.zeros((3, table.rules.shape[1]), np.float32)])
+    grown.extra = np.vstack([table.extra, np.zeros((3, 7), np.float32)])
+    assert model.cards.extend(grown) == 3
+    assert torch.allclose(model.cards(rows), before)
+    assert not model.cards.ids.weight[len(table):].any()
+    assert model.cards(torch.tensor([[len(table) + 2]])).shape == (1, 1, model.cfg.d_model)
+    grown.text = grown.text.copy()
+    grown.text[1] += 1
+    with pytest.raises(ValueError):
+        Scry(ModelConfig(card_features="vectors")).cards.extend(grown)
+
+
 def test_untrained_net_plays_a_full_game():
     model = Scry().eval()
     result = play_vs_engine(mirror_game(13), net_policy(model, rng=random.Random(0)), 0, "VeryEasy")

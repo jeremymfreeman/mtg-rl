@@ -69,10 +69,30 @@ def write_subset_db(card_names, path: Path) -> Path:
     return path
 
 
-def meta_decks(feed: Path = STANDARD_FEED) -> dict[str, list[str]]:
-    """Main decks from a phase-rs deck feed (default: MTGGoldfish Standard), as name -> list of card names."""
+# phase-rs deck feeds and the prefix their deck names get. Standard keeps plain names (the original deck pool).
+# Commander decks are left out: 100-card singleton decks built around the command zone.
+FEEDS = {"mtggoldfish-standard": "", "mtggoldfish-pioneer": "Pioneer: ", "mtggoldfish-modern": "Modern: ",
+         "mtggoldfish-pauper": "Pauper: ", "mtggoldfish-legacy": "Legacy: ", "mtggoldfish-vintage": "Vintage: ",
+         "starter-decks": "Starter: "}
+
+
+@lru_cache(maxsize=None)
+def _read_feed(feed: Path) -> dict[str, list[str]]:
     data = json.loads(Path(feed).read_text(encoding="utf-8"))
     return {d["name"]: [c["name"] for c in d["main"] for _ in range(c["count"])] for d in data["decks"]}
+
+
+def meta_decks(feed: Path | None = None) -> dict[str, list[str]]:
+    """Main decks from phase-rs's deck feeds, as name -> list of card names. Standard decks keep their names;
+    the others are prefixed with their format, e.g. "Pioneer: Izzet Phoenix". `feed` reads one feed, unprefixed."""
+    if feed is not None:
+        return dict(_read_feed(Path(feed)))
+    decks = {}
+    for stem, prefix in FEEDS.items():
+        path = CARDS_ROOT / "feeds" / f"{stem}.json"
+        if path.exists():
+            decks.update({prefix + name: deck for name, deck in _read_feed(path).items()})
+    return decks
 
 
 @lru_cache(maxsize=1)
