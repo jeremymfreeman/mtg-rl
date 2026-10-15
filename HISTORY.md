@@ -312,3 +312,23 @@ and 298–302, value Brier ~0.145. Greedy evals against Hard (150 games per deck
   decks (Mono-Green ECE 0.25–0.40, Azorius 0.23–0.36).
 - Cost: each Hard eval took 69–92 minutes, about 5.4 of the 8.75 hours. The night ran 35 iterations instead of
   59; the training iterations themselves averaged 347 s (412 s the night before).
+
+## 2026-10-15: third nightly run
+
+Iterations 302 → 340, same settings as the night before (14 workers, Hard evals every 10). Valorant and other
+apps were open at the start and free commit memory was down to ~0.3 GB; iterations 303–312 averaged 505 s against
+~345 s the night before, and later ones 375–400 s. The training process finished its last eval at 07:48, but the
+wrapper script died before logging the exit (task result 0xC000013A, cause unknown), so the plots were refreshed
+by hand.
+
+Training against Hard: 60.7%, 60.3%, 61.4% and 57.9% over iterations 303–312, 313–322, 323–332 and 333–340
+(57–60% the night before). Greedy evals against Hard (150 games per deck):
+
+| Iteration | 310 | 320 | 330 | 340 |
+|---|---|---|---|---|
+| Mono-Green | 45.3% | 44.0% | 47.3% | 37.3% |
+| Azorius | 79.7% | 70.3% | 77.4% | 91.1% |
+| Izzet | 66.0% | 72.0% | 68.7% | 67.3% |
+
+Averaged over each night's four evals (~600 games per deck, about ±4 points), Mono-Green went from 42.2% to
+43.5%, Azorius from 77.2% to 79.6% and Izzet from 66.0% to 68.5%: all slightly up, none beyond noise.
