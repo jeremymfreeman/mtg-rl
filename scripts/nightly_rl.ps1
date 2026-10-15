@@ -54,7 +54,7 @@ if ($hours -lt 0.5) {
 
 $hoursArg = ([math]::Round($hours, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
 $trainArgs = "scripts/train_rl.py --out $runDir --resume --hours $hoursArg --value-target lambda --pairing mirror " +
-    "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 150 --eval-every 10 --slow-eval-every 10"
+    "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 100 --eval-every 20 --slow-eval-every 20"
 $stamp = Get-Date -Format 'yyyyMMdd'
 $out = Join-Path $logDir "rl-multi5-$stamp.log"
 $err = Join-Path $logDir "rl-multi5-$stamp.err"
