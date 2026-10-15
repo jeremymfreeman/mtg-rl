@@ -70,6 +70,16 @@ pytest tests
 The bindings are built `abi3-py311`, so one build works on any CPython 3.11+. For training, install PyTorch with
 CUDA: `pip install torch --index-url https://download.pytorch.org/whl/cu128`.
 
+Game workers only run the network on the CPU. Give them a CPU-only PyTorch so each one doesn't load the CUDA
+libraries (~1.5 GB of memory per worker drops to ~0.4 GB); `mtgrl/workers.py` uses `.venv-cpu` when it exists:
+
+```bash
+python -m venv .venv-cpu
+.venv-cpu/Scripts/python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+.venv-cpu/Scripts/python -m pip install numpy pebble     # same numpy version as .venv
+cmd //c "mklink /J .venv-cpu\Lib\site-packages\mtgrl_engine .venv\Lib\site-packages\mtgrl_engine"
+```
+
 ## Running games from the command line
 
 ```bash

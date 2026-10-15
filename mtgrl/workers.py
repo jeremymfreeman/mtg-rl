@@ -75,8 +75,41 @@ def _game(task: dict):
     return deck_game(task["seed"], *task.get("decks", [MIRROR_DECK, MIRROR_DECK]))
 
 
+CPU_ENV = Path(__file__).resolve().parent.parent / ".venv-cpu"
+
+
+def _workers_import_from(env: Path) -> None:
+    """Make spawned workers import packages from the virtualenv `env` instead of ours. A spawned process takes
+    the parent's sys.path (multiprocessing sends it along before the child imports anything), so swap our
+    site-packages for env's in what is sent."""
+    import multiprocessing.spawn as spawn
+    import sysconfig
+
+    ours = os.path.normcase(sysconfig.get_paths()["purelib"])
+    theirs = str(env / "Lib" / "site-packages")
+    original = getattr(spawn.get_preparation_data, "__wrapped__", spawn.get_preparation_data)
+
+    def get_preparation_data(name):
+        data = original(name)
+        data["sys_path"] = [theirs if os.path.normcase(p) == ours else p for p in data["sys_path"]]
+        return data
+
+    get_preparation_data.__wrapped__ = original
+    spawn.get_preparation_data = get_preparation_data
+
+
 def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> ProcessPool:
-    """Worker pool. Pass a `subset_card_db(...)` path to keep each worker small (~50 MB instead of ~1 GB)."""
+    """Worker pool. Pass a `subset_card_db(...)` path to keep each worker's card database small.
+
+    Workers only run the model on the CPU, so when `.venv-cpu` exists (CPU-only torch, see README) they import
+    from it: the CUDA build of torch commits ~850 MB per process for libraries a worker never uses. Set
+    MTGRL_WORKER_ENV to another virtualenv, or to an empty string to use our own. Workers also get a
+    single-threaded OpenBLAS, which otherwise commits ~500 MB per process (a buffer per core).
+    Together: ~1.5 GB -> ~0.4 GB per worker."""
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # read by each worker at numpy import (inherited env)
+    env = os.environ.get("MTGRL_WORKER_ENV", str(CPU_ENV) if CPU_ENV.exists() else "")
+    if env:
+        _workers_import_from(Path(env))
     return ProcessPool(max_workers=workers, initializer=_init, initargs=(card_db,), context=mp.get_context("spawn"))
 
 

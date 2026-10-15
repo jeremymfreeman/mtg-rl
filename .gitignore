@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.venv-cpu/
 venv/
 *.egg-info/
 .ipynb_checkpoints/
