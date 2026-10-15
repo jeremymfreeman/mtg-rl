@@ -332,3 +332,19 @@ Training against Hard: 60.7%, 60.3%, 61.4% and 57.9% over iterations 303–312, 
 
 Averaged over each night's four evals (~600 games per deck, about ±4 points), Mono-Green went from 42.2% to
 43.5%, Azorius from 77.2% to 79.6% and Izzet from 66.0% to 68.5%: all slightly up, none beyond noise.
+
+**Iteration-0 baseline against Hard.** The starting checkpoint (`iter_0000.pt`, before any RL) played the same
+450 eval games as the nightly evals (`train_rl.evaluate`: 150 per deck, seeds 50,000,000 + i, greedy), with 5
+workers to stay within memory (`runs/multi5/compare/hard_iter0.py`):
+
+| Deck | Iteration 0 | Iterations 270–340 (8 evals, mean) | Change |
+|---|---|---|---|
+| Mono-Green (held out) | 45.3% (68/150) | 42.8% | −2.5 |
+| Azorius (held out) | 55.2% (79/143) | 78.4% | +23.2 |
+| Izzet (trained) | 31.3% (47/150) | 67.3% | +36.0 |
+
+RL clearly helped against Hard on the trained deck and on one held-out deck, and not at all on Mono-Green. None
+of the five training decks plays like Mono-Green (creatures and landfall), so that deck may need its style in
+training. The value head's calibration on Mono-Green got worse with training (ECE 0.11 at iteration 0, 0.25–0.40
+later); on Azorius it was poor from the start (0.34). The 270–340 evals are flat, so the gains came earlier; when
+exactly is unknown (no Hard evals before iteration 270).
