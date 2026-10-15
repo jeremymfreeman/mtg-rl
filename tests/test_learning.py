@@ -122,6 +122,9 @@ class CancelLoopGame:
     def copy(self):
         return copy.deepcopy(self)
 
+    def determinize(self, player, seed):  # no hidden cards here
+        return self.copy()
+
     def apply(self, index):
         action = self.legal_actions()[index]
         self.casts += "CastSpell" in action

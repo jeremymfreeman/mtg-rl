@@ -122,12 +122,15 @@ CANCEL = '{"type":"CancelCast"}'
 def dead_end_casts(game: Game, seat: int, actions: list[str]) -> set[int]:
     """Casts and activations the engine lists but that can only be cancelled, e.g. a modal spell with no legal
     target for any mode (Get Out with no creature or enchantment spell on the stack and none of ours in play).
-    Each is tried on a copy of the game, so the engine's own targeting rules decide."""
+    Each is tried on a copy of the game, so the engine's own targeting rules decide. The copy has the
+    opponent's hidden cards resampled (as in search), so the probe can't depend on anything a player can't see."""
     dead = set()
+    world = None
     for i, a in enumerate(actions):
         if '"type":"CastSpell"' not in a and '"type":"ActivateAbility"' not in a:
             continue
-        probe = game.copy()
+        world = world or game.determinize(seat, 0)
+        probe = world.copy()
         try:
             probe.apply(i)
         except ValueError:  # rejected outright
