@@ -17,13 +17,17 @@ use engine::database::CardDatabase;
 use engine::game::deck_loading::{
     load_and_hydrate_decks, resolve_deck_list, DeckList, DeckPayload, PlayerDeckList,
 };
-use engine::game::engine::{apply_interaction, start_game};
+use engine::game::engine::{apply_interaction, start_game, verified_ai_stack_pass_player};
+use engine::game::replay::ReplayPlayer;
 use engine::game::turn_control::authorized_submitter_for_player;
 use engine::game::visibility::filter_state_for_viewer;
 use engine::types::actions::GameAction;
 use engine::types::card_type::CoreType;
+use engine::types::format::FormatConfig;
 use engine::types::game_state::{GameState, WaitingFor};
+use engine::types::match_config::MatchConfig;
 use engine::types::player::PlayerId;
+use engine::types::replay::{ReplayHeader, ReplayLog};
 use engine::types::zones::Zone;
 use phase_ai::auto_play::{run_ai_actions_bounded, AiActionsStop};
 use phase_ai::config::{
@@ -232,10 +236,29 @@ struct Game {
     ai_configs: BTreeMap<AiDifficulty, AiConfig>,
     /// Legal actions for the current decision, filled by `legal_actions` and cleared by any change.
     cached_actions: Option<Vec<GameAction>>,
+    /// The decklists (`from_decklists` games only), for replay headers.
+    decks: Option<Arc<DeckList>>,
+    /// phase-rs replay recording, after `record_replay`. Copies don't record.
+    replay: Option<ReplayLog>,
+}
+
+/// Record one action taken by `run_ai`, classified the way phase-ai's AI loop applied it (an AI pass with
+/// a spell on the stack goes through a separate engine entry point, and replays must use it too).
+fn record_ai_action(log: &mut ReplayLog, before: &GameState, ai_players: &HashSet<PlayerId>, action: &GameAction) {
+    let decision = before.waiting_for.acting_players().into_iter().find_map(|owner| {
+        let actor = authorized_submitter_for_player(before, owner);
+        ai_players.contains(&actor).then_some((owner, actor))
+    });
+    let Some((owner, actor)) = decision else { return };
+    if verified_ai_stack_pass_player(before, action).is_some() {
+        log.push_verified_ai_priority_pass(actor, owner);
+    } else {
+        log.push_action(actor, action.clone());
+    }
 }
 
 impl Game {
-    fn start(db: &CardDatabase, payload: &DeckPayload, seed: u64) -> PyResult<Self> {
+    fn start(db: &CardDatabase, payload: &DeckPayload, seed: u64, decks: Option<DeckList>) -> PyResult<Self> {
         let (state, session) = big_stack(|| {
             let mut state = GameState::new_two_player(seed);
             load_and_hydrate_decks(&mut state, payload, Some(db));
@@ -250,6 +273,8 @@ impl Game {
             seed,
             ai_configs: BTreeMap::new(),
             cached_actions: None,
+            decks: decks.map(Arc::new),
+            replay: None,
         })
     }
 
@@ -274,10 +299,14 @@ impl Game {
         let (owner, actor) = self
             .decision()
             .ok_or_else(|| PyRuntimeError::new_err("no player has a pending decision"))?;
+        let recorded = self.replay.is_some().then(|| action.clone());
         let state = &mut self.state;
         big_stack(|| apply_interaction(state, actor, owner, action).map(|_| ()))?
             .map_err(|e| PyValueError::new_err(format!("illegal action: {e}")))?;
         self.cached_actions = None;
+        if let (Some(log), Some(action)) = (&mut self.replay, recorded) {
+            log.push_action(actor, action);
+        }
         Ok(())
     }
 }
@@ -293,7 +322,7 @@ impl Game {
             .find(|m| m.id == matchup)
             .ok_or_else(|| PyValueError::new_err(format!("unknown matchup '{matchup}'")))?;
         let (payload, _, _) = resolve_matchup(&db.db, spec).map_err(PyValueError::new_err)?;
-        Self::start(&db.db, &payload, seed)
+        Self::start(&db.db, &payload, seed, None)
     }
 
     /// A game between two main decks given as lists of card names (one entry per copy).
@@ -307,7 +336,7 @@ impl Game {
             ..Default::default()
         };
         let payload = resolve_deck_list(&db.db, &list);
-        Self::start(&db.db, &payload, seed)
+        Self::start(&db.db, &payload, seed, Some(list))
     }
 
     /// Seat that must submit the next decision, or None once the game is over.
@@ -385,6 +414,9 @@ impl Game {
         let ai_players: HashSet<PlayerId> = seats.iter().map(|&s| PlayerId(s)).collect();
         let ai_configs: HashMap<PlayerId, AiConfig> =
             ai_players.iter().map(|&p| (p, config.clone())).collect();
+        let before = self.replay.is_some().then(|| self.state.clone());
+        let players = ai_players.clone();
+        let record = before.is_some();
         let (state, rng, session) = (&mut self.state, &mut self.ai_rng, &self.session);
         let (taken, stop) = big_stack(move || {
             let mut taken = Vec::new();
@@ -394,7 +426,7 @@ impl Game {
                     return (taken, None);
                 }
                 let run = run_ai_actions_bounded(state, &ai_players, &ai_configs, rng, session, remaining);
-                taken.extend(run.results.into_iter().map(|r| r.action));
+                taken.extend(run.results.into_iter().map(|r| (r.action, record.then_some(r.state))));
                 match run.stop {
                     AiActionsStop::NoEligibleAiActor => return (taken, None),
                     AiActionsStop::ActionBudgetReached { .. } | AiActionsStop::ActionSafetyCapReached { .. } => {}
@@ -403,10 +435,16 @@ impl Game {
             }
         })?;
         self.cached_actions = None;
+        if let (Some(log), Some(mut prev)) = (&mut self.replay, before) {
+            for (action, after) in &taken {
+                record_ai_action(log, &prev, &players, action);
+                prev = after.clone().expect("states are kept while recording");
+            }
+        }
         if let Some(reason) = stop {
             return Err(PyRuntimeError::new_err(format!("AI stopped: {reason}")));
         }
-        taken.iter().map(to_json).collect()
+        taken.iter().map(|(action, _)| to_json(action)).collect()
     }
 
     /// The built-in AI's choice for the pending decision (JSON), without applying it.
@@ -431,6 +469,8 @@ impl Game {
             seed: self.seed,
             ai_configs: self.ai_configs.clone(),
             cached_actions: self.cached_actions.clone(),
+            decks: self.decks.clone(),
+            replay: None,
         }
     }
 
@@ -497,6 +537,48 @@ impl Game {
     /// Full game state including hidden information, as JSON. For debugging, not for agents.
     fn state_json(&self) -> PyResult<String> {
         to_json(&self.state)
+    }
+
+    /// Start recording a phase-rs replay (watch it in the browser UI's /replay page). Call it before the
+    /// first action. Only `from_decklists` games can be recorded (the replay header needs the decklists).
+    fn record_replay(&mut self) -> PyResult<()> {
+        let decks = self
+            .decks
+            .as_ref()
+            .ok_or_else(|| PyValueError::new_err("only from_decklists games can be recorded"))?;
+        self.replay = Some(ReplayLog::new(ReplayHeader {
+            format_config: FormatConfig::standard(),
+            match_config: MatchConfig::default(),
+            player_count: 2,
+            first_player: None,
+            seed: self.seed,
+            deck_data: Some((**decks).clone()),
+        }));
+        Ok(())
+    }
+
+    /// Actions recorded so far (0 when not recording).
+    fn replay_len(&self) -> usize {
+        self.replay.as_ref().map_or(0, |log| log.actions.len())
+    }
+
+    /// The recording as phase-rs `ReplayLog` JSON, or None when not recording.
+    fn replay_json(&self) -> PyResult<Option<String>> {
+        self.replay.as_ref().map(to_json).transpose()
+    }
+
+    /// Rebuild the recorded game the way the replay viewer does and return its final state as JSON, to
+    /// check that the recording reproduces this game.
+    fn replayed_state_json(&self, db: &CardDb) -> PyResult<String> {
+        let log = self.replay.clone().ok_or_else(|| PyValueError::new_err("not recording"))?;
+        let db = db.db.clone();
+        let rebuilt = big_stack(move || {
+            let mut player = ReplayPlayer::load(log, Some(&db)).map_err(|e| e.to_string())?;
+            let end = player.len();
+            player.seek(end).cloned().map_err(|e| e.to_string())
+        })?
+        .map_err(|e| PyValueError::new_err(format!("replay failed: {e}")))?;
+        to_json(&rebuilt)
     }
 }
 

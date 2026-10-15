@@ -76,3 +76,18 @@ def test_meta_decks_play_out():
     game = engine.new_game(decks["Izzet Spellementals"], decks["Azorius Control"], seed=3)
     play_game(game, {0: RandomAgent(6), 1: RandomAgent(7)})
     assert game.is_terminal()
+
+
+def test_replay_reproduces_the_game():
+    """A recorded game (our moves through `apply`, the AI's through `run_ai`, including its verified passes with
+    spells on the stack) rebuilds to the same state in phase-rs's replay player, which the browser viewer uses."""
+    decks = engine.meta_decks()
+    game = engine.new_game(decks["Izzet Spellementals"], decks["Izzet Spellementals"], seed=4)
+    game.record_replay()
+    play_game(game, {0: RandomAgent(1), 1: EngineAgent("Easy")})
+    assert game.is_terminal() and game.replay_len() > 0
+    assert json.loads(game.replay_json())["header"]["seed"] == 4
+    rebuilt, final = json.loads(game.replayed_state_json(engine.load_db())), json.loads(game.state_json())
+    for key in ("turn_number", "waiting_for", "battlefield", "players"):
+        assert rebuilt[key] == final[key], key
+    assert game.copy().replay_len() == 0  # copies (search, probes) don't record

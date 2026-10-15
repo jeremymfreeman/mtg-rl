@@ -89,6 +89,17 @@ scripts/setup_ui.sh     # card art data, client deps, WASM build (~20 min first 
 scripts/run_ui.sh       # serves http://localhost:5173 and opens it
 ```
 
+To watch Scry play, record a game and load it in the replay viewer (http://localhost:5173/replay):
+
+```bash
+python scripts/watch_game.py                                       # latest checkpoint, Izzet mirror vs Hard
+python scripts/watch_game.py --deck "Mono-Green Landfall" --seed 2
+```
+
+It writes `runs/replays/<name>.json` (the replay) and `<name>.html` (each of Scry's decisions with its P(win) and
+the runner-up moves; the "replay step" column is where to scrub to). The script checks that phase-rs's replay
+player rebuilds the same game before saving.
+
 ## Playing from Python
 
 ```python
@@ -197,7 +208,7 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (19) covers the bindings, hidden-information guarantees, encoder, model, PPO pieces,
+- **Tests.** `pytest tests` (23) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
   card vectors, and that the subset card database plays identically to the full one.
 
 ## Design decisions
