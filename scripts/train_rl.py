@@ -73,6 +73,9 @@ def main() -> None:
     ap.add_argument("--resume", action="store_true")
     ap.add_argument("--hours", type=float, default=6.0)
     ap.add_argument("--games-per-iter", type=int, default=224)
+    ap.add_argument("--game-timeout", type=float, default=600,
+                    help="seconds before a training game counts as hung (an iteration waits for its slowest game; "
+                         "evals keep the longer per-opponent timeout)")
     ap.add_argument("--start-opponent", default="Easy", choices=LADDER)
     ap.add_argument("--promote-at", type=float, default=0.6)
     ap.add_argument("--eval-every", type=int, default=5)
@@ -135,8 +138,10 @@ def main() -> None:
                       "decks": deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")}
                      for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
-            played = run_tasks(pool, vs_engine, tasks, game_timeout(opponent))
+            played = run_tasks(pool, vs_engine, tasks, min(args.game_timeout, game_timeout(opponent)))
             results = [r for r in played if r is not None and not r.engine_error]
+            hung = [t["decks"][0] for t, r in zip(tasks, played) if r is None]
+            errors = [r.decks[0] for r in played if r is not None and r.engine_error]
             t_play = time.time() - t0
 
             wins = sum(r.outcome for r in results)
@@ -171,6 +176,8 @@ def main() -> None:
                    "by_deck": {d: round(float(np.mean([r.outcome for r in results if r.decks[r.agent_seat] == d])), 3)
                                for d in sorted({r.decks[r.agent_seat] for r in results if r.decks})},
                    "aborted": sum(r.aborted for r in results),
+                   "timeouts": {d: hung.count(d) for d in sorted(set(hung))},
+                   "engine_errors": {d: errors.count(d) for d in sorted(set(errors))},
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
                    "play_s": round(t_play), "total_s": round(time.time() - t0), "value_target": args.value_target,
