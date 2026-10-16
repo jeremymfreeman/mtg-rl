@@ -402,3 +402,17 @@ The drop from ~59% is the deck mix: on the 5 original decks Scry won 59.4% in it
 352-360; the 26 new decks averaged 22.1%. Aggro mirrors are the weak spot (iterations 355-360): Starter White
 Weenie 0%, Pauper White Aggro 1%, Pauper Mono Red Madness 2%, Starter Red Deck Wins 3%, Pioneer Mono-Red
 Prowess 9%, Starter Green Stompy 10%.
+
+**Deck curriculum (from iteration 361).** Training on all 31 (then 28, then 27) decks at once gave each deck ~7
+games an iteration, and the decks Scry loses every game with gave it nothing to learn from. The run now trains 2
+decks at a time (`mtgrl/curriculum.py`, `--curriculum`):
+- 75% of each iteration's games go to the 2 focus decks; each climbs its own opponent ladder (it starts at Hard
+  if it already wins >=45% there, Medium from 15%, otherwise Easy; up a level at a 60% average over 2 iterations).
+- A focus deck is done when its average win rate against Hard over 3 iterations reaches 70%; one that isn't done
+  after 40 iterations goes to the back of the queue and keeps its level.
+- The other 25% are review games of every other deck against Hard, so the earlier decks aren't forgotten; they
+  also keep each deck's recent Hard win rate current, which sets its starting level.
+- Order: the 5 Standard decks, then the 22 others, each from the highest recent win rate against Hard to the
+  lowest. First in focus: Dimir Excruciator (70%) and Izzet Spellementals (68%).
+- The training plot shows the review games during the curriculum (results/multi5_curriculum.png has the focus
+  decks).

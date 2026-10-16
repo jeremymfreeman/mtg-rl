@@ -17,21 +17,21 @@ $python = Join-Path $repo '.venv\Scripts\python.exe'
 $logDir = Join-Path $repo 'runs\logs'
 $pidFile = Join-Path $logDir 'rl-multi5.pid'
 $runDir = 'runs/multi5/rl_vectors'
-# Training decks: the 5 Standard decks, plus 22 decks from phase-rs's other feeds that played cleanly
-# against Hard (no engine errors or timeouts, <=1 in 6 games at the game caps, <=100 s a game; runs/decks).
-# Dropped after training on them: Legacy Izzet Delver and Vintage Doomsday (games hung past the timeout),
-# Pioneer Rakdos Sacrifice and Modern Izzet Prowess (games looped inside the engine and grew workers past
-# 3 GB; 8.5 GB in one case).
+# Training decks, in curriculum order: the run trains two at a time until each wins ~70% against Hard
+# (mtgrl/curriculum.py). The 5 Standard decks first, then 22 decks from phase-rs's other feeds, each group
+# from the highest recent win rate against Hard to the lowest (runs/decks/curriculum_order.json).
+# Left out for hanging or looping inside the engine: Legacy Izzet Delver, Vintage Doomsday, Pioneer Rakdos
+# Sacrifice, Modern Izzet Prowess.
 $decks = @(
-    'Izzet Spellementals', 'Dimir Midrange', 'Boros Dragons', 'Dimir Excruciator', 'Mardu Discard',
-    'Legacy: Doomsday', 'Legacy: Eldrazi', 'Legacy: Oops! All Spells',
-    'Modern: Affinity', 'Modern: Esper Blink',
-    'Pauper: Elves', 'Pauper: Grixis Affinity', 'Pauper: Madness Burn',
-    'Pauper: Mono Red Madness', 'Pauper: Mono Red Rally', 'Pauper: White Aggro',
-    'Pioneer: Abzan Greasefang', 'Pioneer: Azorius Control', 'Pioneer: Izzet Prowess',
-    'Pioneer: Jeskai Lessons', 'Pioneer: Mono-Red Prowess', 'Starter: Azorius Flyers',
-    'Starter: Green Stompy', 'Starter: Red Deck Wins', 'Starter: White Weenie',
-    'Vintage: Dredge', 'Vintage: Sphere Shops')
+    'Dimir Excruciator', 'Izzet Spellementals', 'Mardu Discard',
+    'Dimir Midrange', 'Boros Dragons', 'Pauper: Grixis Affinity',
+    'Vintage: Dredge', 'Pioneer: Jeskai Lessons', 'Starter: Azorius Flyers',
+    'Modern: Esper Blink', 'Pioneer: Azorius Control', 'Legacy: Doomsday',
+    'Vintage: Sphere Shops', 'Legacy: Oops! All Spells', 'Modern: Affinity',
+    'Pioneer: Abzan Greasefang', 'Pauper: Mono Red Rally', 'Pioneer: Izzet Prowess',
+    'Legacy: Eldrazi', 'Pauper: Elves', 'Starter: Green Stompy',
+    'Pauper: Madness Burn', 'Pioneer: Mono-Red Prowess', 'Starter: Red Deck Wins',
+    'Pauper: Mono Red Madness', 'Pauper: White Aggro', 'Starter: White Weenie')
 $evalDecks = @('Mono-Green Landfall', 'Azorius Control', 'Izzet Spellementals')
 $heldOut = @('Mono-Green Landfall', 'Azorius Control')
 $stopAt = '06:45'  # the deadline is checked between iterations; an iteration plus its eval can add ~15 minutes
@@ -68,7 +68,7 @@ if ($hours -lt 0.5) {
 
 $hoursArg = ([math]::Round($hours, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
 $trainArgs = "scripts/train_rl.py --out $runDir --resume --hours $hoursArg --value-target lambda --pairing mirror " +
-    "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 100 --eval-every 20 --slow-eval-every 20"
+    "--curriculum --decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 100 --eval-every 20 --slow-eval-every 20"
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'  # a manual start and the 22:00 run can share a date
 $out = Join-Path $logDir "rl-multi5-$stamp.log"
 $err = Join-Path $logDir "rl-multi5-$stamp.err"

@@ -221,7 +221,7 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (25) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
+- **Tests.** `pytest tests` (31) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
   card vectors, and that the subset card database plays identically to the full one.
 
 ## Design decisions
@@ -237,6 +237,7 @@ launcher with 14 workers under it.
 | Imitation before RL | Random play wins ~7%, too rarely for PPO to start from. Copying the Easy AI starts at ~59% in the Mono-Green mirror. |
 | Reward is only the game result (+1 / −1) | The value head stays a P(win), which is what the project reports. Aborted games (loops, turn cap) count as losses so stalling can't pay. Games the engine breaks are dropped, since they're not the agent's fault. |
 | Built-in AI ladder as the opponent, promotion at ≥60% | A fixed, reproducible opponent that gets harder as the agent improves. Self-play is a later option. |
+| Deck curriculum: 2 focus decks at a time until each averages 70% vs Hard over 3 iterations; 25% of games review the rest | Training on 31 decks at once spread the games thin (~7 per deck per iteration). Focus decks get ~84 games each and climb their own Easy → Medium → Hard ladder, so a deck that never wins against Hard still gets wins to learn from; review games keep earlier decks from being forgotten; a deck not done after 40 iterations goes to the back of the queue. |
 | Mirror pairing for multi-deck RL | With random pairings the result mostly reflects which deck is favored, which Scry can't see; that run didn't learn. In mirrors only play decides the game. |
 | TD(λ) value target | Trained on the final result, the value head memorizes each batch's games. It fell to base-rate accuracy on new games (Brier ~0.24) and GAE stopped crediting early decisions. The λ return varies within a game: Brier fell to ~0.18 within a few iterations. |
 | 14 worker processes, each with a subset card database | Simulation is CPU-bound. The full card database is ~1 GB per process and ran Windows out of commit space; the subset is ~50 MB and plays identically (tested). |
