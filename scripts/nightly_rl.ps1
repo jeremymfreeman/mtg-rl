@@ -17,7 +17,19 @@ $python = Join-Path $repo '.venv\Scripts\python.exe'
 $logDir = Join-Path $repo 'runs\logs'
 $pidFile = Join-Path $logDir 'rl-multi5.pid'
 $runDir = 'runs/multi5/rl_vectors'
-$decks = @('Izzet Spellementals', 'Dimir Midrange', 'Boros Dragons', 'Dimir Excruciator', 'Mardu Discard')
+# Training decks: the 5 Standard decks, plus the 26 decks from phase-rs's other feeds that played cleanly
+# against Hard (no engine errors or timeouts, <=1 in 6 games at the game caps, <=100 s a game; runs/decks).
+$decks = @(
+    'Izzet Spellementals', 'Dimir Midrange', 'Boros Dragons', 'Dimir Excruciator', 'Mardu Discard',
+    'Legacy: Doomsday', 'Legacy: Eldrazi', 'Legacy: Izzet Delver',
+    'Legacy: Oops! All Spells', 'Modern: Affinity', 'Modern: Esper Blink',
+    'Modern: Izzet Prowess', 'Pauper: Elves', 'Pauper: Grixis Affinity',
+    'Pauper: Madness Burn', 'Pauper: Mono Red Madness', 'Pauper: Mono Red Rally',
+    'Pauper: White Aggro', 'Pioneer: Abzan Greasefang', 'Pioneer: Azorius Control',
+    'Pioneer: Izzet Prowess', 'Pioneer: Jeskai Lessons', 'Pioneer: Mono-Red Prowess',
+    'Pioneer: Rakdos Sacrifice', 'Starter: Azorius Flyers', 'Starter: Green Stompy',
+    'Starter: Red Deck Wins', 'Starter: White Weenie', 'Vintage: Doomsday',
+    'Vintage: Dredge', 'Vintage: Sphere Shops')
 $evalDecks = @('Mono-Green Landfall', 'Azorius Control', 'Izzet Spellementals')
 $heldOut = @('Mono-Green Landfall', 'Azorius Control')
 $stopAt = '06:45'  # the deadline is checked between iterations; an iteration plus its eval can add ~15 minutes
