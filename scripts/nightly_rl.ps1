@@ -6,7 +6,7 @@ of metrics/evals). Task Scheduler runs it daily at 22:00 (registered by scripts/
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force    # start now, even outside 21:00-07:00
 
 Skips (and says why in runs/logs/nightly.log) if a run is already going or it's outside the overnight window.
-Training output goes to runs/logs/rl-multi5-<date>.log / .err; the PID is in runs/logs/rl-multi5.pid.
+Training output goes to runs/logs/rl-multi5-<date>-<time>.log / .err; the PID is in runs/logs/rl-multi5.pid.
 #>
 param([switch]$DryRun, [switch]$Force)
 
@@ -67,7 +67,7 @@ if ($hours -lt 0.5) {
 $hoursArg = ([math]::Round($hours, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
 $trainArgs = "scripts/train_rl.py --out $runDir --resume --hours $hoursArg --value-target lambda --pairing mirror " +
     "--decks $(Quote $decks) --eval-decks $(Quote $evalDecks) --eval-opponents Hard --eval-games 100 --eval-every 20 --slow-eval-every 20"
-$stamp = Get-Date -Format 'yyyyMMdd'
+$stamp = Get-Date -Format 'yyyyMMdd-HHmm'  # a manual start and the 22:00 run can share a date
 $out = Join-Path $logDir "rl-multi5-$stamp.log"
 $err = Join-Path $logDir "rl-multi5-$stamp.err"
 if ($DryRun) {
