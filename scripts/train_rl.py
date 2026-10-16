@@ -179,7 +179,7 @@ def main() -> None:
             write_state(state_path, state)
 
             row = {"iteration": it, "opponent": opponent, "games": len(results),
-                   "failed": len(played) - len(results), "win_rate": win_rate,
+                   "failed": len(played) - len(results), "win_rate": win_rate, "pool": len(args.decks),
                    "by_deck": {d: round(float(np.mean([r.outcome for r in results if r.decks[r.agent_seat] == d])), 3)
                                for d in sorted({r.decks[r.agent_seat] for r in results if r.decks})},
                    "aborted": sum(r.aborted for r in results),
