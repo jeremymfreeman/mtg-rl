@@ -89,11 +89,24 @@ class CardEncoder(nn.Module):
         self.ids = ids
         return new - old
 
+    def projected_table(self) -> torch.Tensor:
+        """Every card's projected vector [rows, d]. Projecting the whole table (~6k rows) and then looking rows up
+        gives the same result as projecting each gathered row, without materializing a [batch, cards, 1337]
+        rules tensor (that overflowed an 8 GB GPU). It costs ~1 GFLOP, ~40 ms on one CPU thread, so inference
+        (no gradients) reuses it until the weights or the table change; training recomputes it every step."""
+        if torch.is_grad_enabled():
+            return self.text_in(self.text) + self.rules_in(self.rules) + self.extra_in(self.extra)
+        key = (id(self.text), id(self.rules), id(self.extra), self.text.device,
+               *(p._version for p in (self.text_in.weight, self.text_in.bias, self.rules_in.weight, self.extra_in.weight)),
+               *(id(p) for p in (self.text_in.weight, self.text_in.bias, self.rules_in.weight, self.extra_in.weight)))
+        cached = getattr(self, "_table_cache", None)
+        if cached is None or cached[0] != key:
+            cached = (key, self.text_in(self.text) + self.rules_in(self.rules) + self.extra_in(self.extra))
+            self._table_cache = cached
+        return cached[1]
+
     def forward(self, rows: torch.Tensor) -> torch.Tensor:
-        # Project the whole table once (~6k rows), then look rows up. Same result as projecting each gathered
-        # row, without materializing a [batch, cards, 1337] rules tensor (that overflowed an 8 GB GPU).
-        table = self.text_in(self.text) + self.rules_in(self.rules) + self.extra_in(self.extra)
-        out = table[rows]
+        out = self.projected_table()[rows]
         ids = self.ids(rows)
         if self.training and self.id_dropout > 0:
             ids = ids * (torch.rand(rows.shape, device=rows.device) >= self.id_dropout)[..., None]

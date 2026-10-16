@@ -227,3 +227,18 @@ def test_budget_batches_bound_actions_and_board_size():
     for sub in subs:
         assert max(d.num_actions for d, _ in sub) * len(sub) <= 4096
         assert max(len(d.obj_cards) for d, _ in sub) ** 2 * len(sub) <= 1 << 18
+
+
+def test_card_table_cache_matches_and_refreshes(midgame):
+    """Inference reuses the projected card table; it must equal a recompute and refresh after a weight update."""
+    model = Scry(ModelConfig(card_features="vectors")).eval()
+    b = collate([encode_decision(midgame, midgame.acting_player())])
+    with torch.no_grad():
+        first = model(b)[1]
+    with torch.enable_grad():
+        assert torch.allclose(first, model(b)[1].detach())  # gradients on: recomputed, same value
+    with torch.no_grad():
+        model.cards.rules_in.weight.normal_()  # in place, like an optimizer step
+        after = model(b)[1]
+        model.cards._table_cache = None
+        assert torch.allclose(after, model(b)[1]) and not torch.allclose(after, first)
