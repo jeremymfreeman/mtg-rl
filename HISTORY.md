@@ -383,3 +383,22 @@ per night.
 
 The run of 2026-10-15 22:00 was stopped by request at iteration 346 (6 iterations). Training restarted at 00:59
 on 2026-10-16 from iteration 346 with the 31 decks.
+
+**First night on the wider pool (2026-10-16, iterations 346 -> 360).** Several restarts to fix what the new decks
+exposed, all committed: GPU memory in PPO updates (boards of 70+ cards), a 10-minute timeout for hung training
+games, longest-first game scheduling (iterations within ~6-18% of the ideal), and a 3 GB memory guard per worker
+after a Pioneer Rakdos Sacrifice game looped inside the engine and grew to 8.5 GB. Decks dropped from the pool for
+hanging or looping: Legacy Izzet Delver, Vintage Doomsday, Pioneer Rakdos Sacrifice, Modern Izzet Prowess (27
+decks from the 22:00 run on). Windows Update restarted the PC at 05:00, during the iteration-360 eval (only
+Mono-Green finished: 41%).
+
+| Iterations | Training win rate (all decks) | Value Brier | Seconds per iteration |
+|---|---|---|---|
+| 347-351 | 26.0% | 0.230 | 1,177 |
+| 352-356 | 28.7% | 0.182 | 679 |
+| 357-360 | 28.2% | 0.173 | 664 |
+
+The drop from ~59% is the deck mix: on the 5 original decks Scry won 59.4% in iterations 327-346 and 59.5% in
+352-360; the 26 new decks averaged 22.1%. Aggro mirrors are the weak spot (iterations 355-360): Starter White
+Weenie 0%, Pauper White Aggro 1%, Pauper Mono Red Madness 2%, Starter Red Deck Wins 3%, Pioneer Mono-Red
+Prowess 9%, Starter Green Stompy 10%.
