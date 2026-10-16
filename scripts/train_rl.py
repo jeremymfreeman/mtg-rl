@@ -138,11 +138,18 @@ def main() -> None:
                       "decks": deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")}
                      for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
+            # Longest first: an iteration waits for its slowest game, so start the decks with long games (by
+            # their running average; decks not timed yet count as long) before the quick ones.
+            pace = state.setdefault("deck_seconds", {})
+            tasks.sort(key=lambda t: -pace.get(t["decks"][0], float("inf")))
             played = run_tasks(pool, vs_engine, tasks, min(args.game_timeout, game_timeout(opponent)))
             results = [r for r in played if r is not None and not r.engine_error]
             hung = [t["decks"][0] for t, r in zip(tasks, played) if r is None]
             errors = [r.decks[0] for r in played if r is not None and r.engine_error]
             t_play = time.time() - t0
+            for d in {r.decks[0] for r in results}:
+                mean = float(np.mean([r.seconds for r in results if r.decks[0] == d]))
+                pace[d] = round(mean if d not in pace else 0.7 * pace[d] + 0.3 * mean, 1)
 
             wins = sum(r.outcome for r in results)
             preds = [s.value for r in results for s in r.steps]
@@ -180,7 +187,9 @@ def main() -> None:
                    "engine_errors": {d: errors.count(d) for d in sorted(set(errors))},
                    "avg_turns": float(np.mean([r.turns for r in results])),
                    "value_brier": float(np.mean((np.array(preds) - np.array(outs)) ** 2)) if preds else None,
-                   "play_s": round(t_play), "total_s": round(time.time() - t0), "value_target": args.value_target,
+                   "play_s": round(t_play), "game_s": round(sum(r.seconds for r in results)),
+                   "longest_game_s": round(max((r.seconds for r in results), default=0)),
+                   "total_s": round(time.time() - t0), "value_target": args.value_target,
                    "cancel_guard": True,  # games played with the CancelCast loop guard (mtgrl/play.py)
                    **stats}
             metrics.write(json.dumps(row) + "\n")

@@ -13,6 +13,7 @@ import multiprocessing as mp
 import os
 import random
 import sys
+import time
 from concurrent.futures import as_completed
 from pathlib import Path
 
@@ -144,6 +145,7 @@ def vs_engine(task: dict):
     """task: agent ("net" | "random" | "mc"), checkpoint, seed, seat, opponent, sample, keep_steps, mc options."""
     from mtgrl.play import flat_mc_policy, net_policy, play_vs_engine, random_policy
 
+    start = time.time()
     rng = random.Random(task["seed"] * 7919 + 1)
     kind = task.get("agent", "net")
     if kind == "net":
@@ -154,6 +156,7 @@ def vs_engine(task: dict):
         policy = random_policy(rng)
     result = play_vs_engine(_game(task), policy, task["seat"], task["opponent"], task["seed"])
     result.decks = task.get("decks")
+    result.seconds = time.time() - start
     if not task.get("keep_steps", False):
         for s in result.steps:  # keep predicted values (for calibration), drop the model inputs
             s.decision = None

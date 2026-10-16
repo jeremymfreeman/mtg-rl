@@ -60,6 +60,7 @@ class GameResult:
     engine_error: bool = False  # the engine panicked; not the agent's fault, so callers drop these games
     steps: list[Step] = field(default_factory=list)
     decks: list[str] | None = None  # [seat 0 deck, seat 1 deck]
+    seconds: float = 0.0  # wall-clock time of the game, set by the worker that played it
 
     @property
     def outcome(self) -> float:
