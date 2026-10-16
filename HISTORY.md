@@ -348,3 +348,38 @@ of the five training decks plays like Mono-Green (creatures and landfall), so th
 training. The value head's calibration on Mono-Green got worse with training (ECE 0.11 at iteration 0, 0.25–0.40
 later); on Azorius it was poor from the start (0.34). The 270–340 evals are flat, so the gains came earlier; when
 exactly is unknown (no Hard evals before iteration 270).
+
+## 2026-10-15/16: memory, rules, and 31 training decks
+
+Goal from here: the strongest Scry that still plays by the rules a player has to follow.
+
+**Worker memory.** Each game worker took ~1.5 GB, so 14 workers plus the user's apps kept running the PC out of
+memory (training slowed, background jobs were killed). Measured in one worker: importing numpy committed 500 MB
+(OpenBLAS reserves a buffer per core) and importing torch another 850 MB (the CUDA build loads its CUDA
+libraries, which a CPU-only worker never uses). Workers now import from `.venv-cpu` (CPU-only torch) with a
+single-threaded OpenBLAS: 1,575 MB -> 394 MB in the test, 350-500 MB in the run. 12 test games played move for
+move the same as before.
+
+**No hidden information in the dead-end probe.** The probe tried casts on a full copy of the game. Legal targets
+only depend on what a player can see, but to guarantee it the probe now runs on a copy with the opponent's hand
+and library resampled. Same answers in all 1,320 states checked (160 dead-end casts); 4.9 -> 11.3 ms per state.
+
+**More decks.** Only 7 Standard decks were fully supported, and Scry trained on 5. phase-rs's other feeds
+(Pioneer, Modern, Pauper, Legacy, Vintage, starter decks) add 35 fully supported decks, but 358 of their cards
+had no card vector. `scripts/extend_card_vectors.py` embedded them with the same model (Qwen3-Embedding-8B) and
+put them through the existing PCA (a linear map fit from the saved full embeddings, which reproduces the stored
+vectors to within 0.004): 6,118 -> 6,480 rows, existing rows unchanged. Checkpoints grow their card table on load
+(zero ID embeddings for new cards). Nearest old cards look right (Counterspell: Cancel, Negate; Elvish Mystic:
+Llanowar Elves).
+
+Each new deck played 6 games of Scry vs Hard (`runs/decks/screen.py`). No engine errors; 26 were kept and 9
+dropped: Jeskai Energy (a timeout, 2 at the caps, 366 s a game), Boros Ponza and Goryo's Vengeance (2-3 of 6 at
+the game caps), Blue Control (2 at the caps), and Lands, EPIC Storm, Ruby Storm, Jund Wildfire, Izzet Phoenix
+(120-200 s a game). Training now uses 31 decks: the 5 Standard decks plus the 26. Mono-Green and Azorius stay
+held out.
+
+**Evals.** Every 20 iterations with 100 games per deck (was every 10 with 150), to roughly double the training
+per night.
+
+The run of 2026-10-15 22:00 was stopped by request at iteration 346 (6 iterations). Training restarted at 00:59
+on 2026-10-16 from iteration 346 with the 31 decks.
