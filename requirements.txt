@@ -9,3 +9,4 @@ torch>=2.9            # CUDA build: pip install torch --index-url https://downlo
 pebble>=5.1           # worker pool with per-game timeouts
 transformers>=4.51    # card vectors (scripts/build_card_vectors.py)
 accelerate>=1.0
+psutil>=5.9           # parent-side worker memory guard (mtgrl/workers.py)

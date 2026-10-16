@@ -13,6 +13,7 @@ import multiprocessing as mp
 import os
 import random
 import sys
+import threading
 import time
 from concurrent.futures import as_completed
 from pathlib import Path
@@ -111,7 +112,41 @@ def make_pool(workers: int = DEFAULT_WORKERS, card_db: str | None = None) -> Pro
     env = os.environ.get("MTGRL_WORKER_ENV", str(CPU_ENV) if CPU_ENV.exists() else "")
     if env:
         _workers_import_from(Path(env))
+    _start_memory_guard(float(os.environ.get("MTGRL_WORKER_MEMORY_GB", 3)))
     return ProcessPool(max_workers=workers, initializer=_init, initargs=(card_db,), context=mp.get_context("spawn"))
+
+
+_guard: threading.Thread | None = None
+
+
+def _start_memory_guard(limit_gb: float) -> None:
+    """Kill any worker whose memory passes `limit_gb` (the pool reports its game as failed and starts a new
+    worker). Some games loop inside the engine, e.g. a sacrifice loop in the AI's search, and grew a worker to
+    8.5 GB in 6 minutes, well inside the game timeout. Runs in the parent: a worker stuck in engine code can't
+    watch itself. Normal workers use 0.4-0.7 GB."""
+    global _guard
+    if _guard is not None:
+        return
+    import psutil
+
+    limit = limit_gb * 2**30
+
+    def watch():
+        me = psutil.Process()
+        while True:
+            time.sleep(2)
+            for child in me.children(recursive=True):
+                try:
+                    used = child.memory_info().private
+                    if used > limit:
+                        child.kill()
+                        print(f"killed worker {child.pid} at {used / 2**30:.1f} GB (limit {limit_gb} GB)",
+                              file=sys.stderr, flush=True)
+                except psutil.Error:
+                    pass
+
+    _guard = threading.Thread(target=watch, name="worker-memory-guard", daemon=True)
+    _guard.start()
 
 
 def iter_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900):
