@@ -46,9 +46,12 @@ CATEGORICAL = list(SERIES.values())  # fixed slot order
 
 def setting_changes(run: Path) -> list[tuple[int, str]]:
     """Iterations after which the run's training settings changed (rows before the field existed used "outcome")."""
-    changes, prev, guard, decks = [], "outcome", False, 0
+    changes, prev, guard, decks, focus = [], "outcome", False, 0, False
     rows = read_jsonl(run / "metrics.jsonl")
     for i, r in enumerate(rows):
+        if r.get("curriculum") and not focus:
+            changes.append((r["iteration"] - 1, "2 decks at a time"))
+            focus = True
         target = r.get("value_target", "outcome")
         if target != prev:
             changes.append((r["iteration"] - 1, "value target -> TD(λ)" if target == "lambda" else f"value target -> {target}"))
@@ -123,6 +126,10 @@ def training_curve(run: Path, out: Path, filename: str = "training_win_rate.png"
     rows = read_jsonl(run / "metrics.jsonl")
     if not rows:
         return
+    # During the deck curriculum the focus games mix opponents: plot the review games, all against Hard.
+    rows = [{**r, "opponent": "Hard", "win_rate": r["curriculum"]["review_win_rate"]}
+            if r.get("curriculum") and r["curriculum"].get("review_win_rate") is not None else r
+            for r in rows if r.get("opponent") != "curriculum" or r.get("curriculum")]
     fig, ax = plt.subplots(figsize=(8, 4), facecolor=SURFACE)
     for opp, color in SERIES.items():
         pts = [r for r in rows if r["opponent"] == opp]
@@ -141,6 +148,32 @@ def training_curve(run: Path, out: Path, filename: str = "training_win_rate.png"
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     style(ax, "Training games: win rate per PPO iteration (sampled actions)", "PPO iteration", "win rate")
     ax.legend(frameon=False, labelcolor=TEXT_2, loc="upper left")
+    fig.tight_layout()
+    fig.savefig(out / filename, dpi=150)
+    plt.close(fig)
+
+
+def curriculum_plot(run: Path, out: Path, filename: str = "curriculum.png", target: float = 0.7) -> None:
+    """Each deck's win rate in its focus games, per iteration, with the opponent it played; a deck is done when
+    its 3-iteration average against Hard reaches the target."""
+    rows = [r for r in read_jsonl(run / "metrics.jsonl") if r.get("curriculum")]
+    if not rows:
+        return
+    decks = list(dict.fromkeys(f["deck"] for r in rows for f in r["curriculum"]["focus"]))
+    colors = list(SERIES.values()) + ["#c2185b", "#6d6d6d", "#8a6d1d", "#00838f"]
+    fig, ax = plt.subplots(figsize=(8, 4), facecolor=SURFACE)
+    for i, deck in enumerate(decks):
+        pts = [(r["iteration"], f["win_rate"], f["opponent"]) for r in rows for f in r["curriculum"]["focus"]
+               if f["deck"] == deck and f["win_rate"] is not None]
+        color = colors[i % len(colors)]
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], color=color, linewidth=2, label=deck)
+        hard = [p for p in pts if p[2] == "Hard"]
+        ax.scatter([p[0] for p in hard], [p[1] for p in hard], s=14, color=color, zorder=3)
+    ax.axhline(target, color=TEXT_2, linewidth=1, linestyle="--")
+    ax.set_ylim(0, 1)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    style(ax, "Deck curriculum: win rate of the focus decks (dots: against Hard)", "PPO iteration", "win rate")
+    ax.legend(frameon=False, labelcolor=TEXT_2, loc="lower left", fontsize=8)
     fig.tight_layout()
     fig.savefig(out / filename, dpi=150)
     plt.close(fig)
@@ -184,6 +217,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     learning_curve(Path(args.run), out, f"{args.prefix}learning_curve.png", tuple(args.held_out), args.opponent)
     training_curve(Path(args.run), out, f"{args.prefix}training_win_rate.png")
+    curriculum_plot(Path(args.run), out, f"{args.prefix}curriculum.png")
     calibration_plot(Path(args.calibration), out)
     print("wrote plots to", out, file=sys.stderr)
 
