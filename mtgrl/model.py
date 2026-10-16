@@ -140,8 +140,9 @@ class Scry(nn.Module):
         h_obj_pad = torch.cat([h_obj, h_obj.new_zeros(bsz, 1, d)], 1)  # index n_obj = "no ref"
         refs = b["act_refs"].clamp(min=-1)
         refs = torch.where(refs < 0, torch.full_like(refs, n_obj), refs)  # [B, A, R]
-        gathered = torch.gather(h_obj_pad[:, None].expand(-1, refs.shape[1], -1, -1), 2,
-                                refs[..., None].expand(-1, -1, -1, d))  # [B, A, R, d]
+        # Index directly (not gather over an [B, A, N, d] expanded view, whose backward allocates that
+        # whole tensor: >1 GB for a 64-action decision on a 75-card board).
+        gathered = h_obj_pad[torch.arange(bsz, device=refs.device)[:, None, None], refs]  # [B, A, R, d]
         n_refs = (b["act_refs"] >= 0).sum(-1, keepdim=True).clamp(min=1)
         act = (self.tok_emb(b["act_tokens"]).sum(2) + act_cards
                + self.act_in(b["act_feats"]) + gathered.sum(2) / n_refs)
@@ -151,20 +152,26 @@ class Scry(nn.Module):
 
 
 ACTION_SLOT_BUDGET = 16384  # batch size x widest decision; keeps rare 300+-action decisions from padding a batch
+# batch size x (most visible cards)^2: attention memory per layer. Boards from token, graveyard and artifact
+# decks reach 70+ cards (~5k per decision), against ~30 (~900) in the first five decks.
+ATTENTION_BUDGET = 1 << 20
 
 
-def budget_batches(items: list, decision_of=lambda item: item[0], budget: int = ACTION_SLOT_BUDGET):
-    """Split a minibatch into sub-batches whose (size x widest decision) stays under `budget`. Items are sorted
-    by width so padding is small. Use with gradient accumulation; the result equals one big batch."""
+def budget_batches(items: list, decision_of=lambda item: item[0], budget: int = ACTION_SLOT_BUDGET,
+                   attention_budget: int = ATTENTION_BUDGET):
+    """Split a minibatch into sub-batches whose (size x widest decision) stays under `budget` and whose
+    (size x most cards^2) stays under `attention_budget`. Items are sorted by width so padding is small. Use
+    with gradient accumulation; the result equals one big batch."""
     order = sorted(items, key=lambda it: decision_of(it).num_actions)
-    batch, widest = [], 0
+    batch, widest, most = [], 0, 0
     for it in order:
-        width = max(1, decision_of(it).num_actions)
-        if batch and max(widest, width) * (len(batch) + 1) > budget:
+        width, cards = max(1, decision_of(it).num_actions), max(1, len(decision_of(it).obj_cards))
+        size = len(batch) + 1
+        if batch and (max(widest, width) * size > budget or max(most, cards) ** 2 * size > attention_budget):
             yield batch
-            batch, widest = [], 0
+            batch, widest, most = [], 0, 0
         batch.append(it)
-        widest = max(widest, width)
+        widest, most = max(widest, width), max(most, cards)
     if batch:
         yield batch
 

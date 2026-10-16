@@ -104,4 +104,8 @@ def update(model, opt, results: list[GameResult], cfg: PPOConfig, device) -> dic
             for k, total in sums.items():
                 stats[k].append(total / len(chunk))
     model.eval()
+    if torch.cuda.is_available():
+        # Hand cached blocks back to the driver: on Windows, GPU memory a process holds also counts against
+        # system commit, and the cache otherwise stays at the update's peak through the next iteration's games.
+        torch.cuda.empty_cache()
     return {k: float(np.mean(v)) for k, v in stats.items()} | {"decisions": len(items)}

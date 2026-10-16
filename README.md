@@ -221,7 +221,7 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (24) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
+- **Tests.** `pytest tests` (25) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
   card vectors, and that the subset card database plays identically to the full one.
 
 ## Design decisions

@@ -16,7 +16,7 @@ if not (engine.CARDS_ROOT / "card-data.json").exists():
 from mtgrl.features import OBJECT_FEATURES, encode_decision  # noqa: E402
 from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.cards import card_table  # noqa: E402
-from mtgrl.model import ModelConfig, Scry, collate, load, save  # noqa: E402
+from mtgrl.model import ModelConfig, Scry, budget_batches, collate, load, save  # noqa: E402
 from mtgrl.play import GameResult, Step, mirror_game, net_policy, play_vs_engine  # noqa: E402
 from mtgrl.ppo import advantages, value_targets  # noqa: E402
 
@@ -215,3 +215,15 @@ def test_subset_card_db_plays_identically(tmp_path):
         game.run_ai([0, 1], "VeryEasy", max_actions=20000)
         finals.append(game.state_json())
     assert finals[0] == finals[1]
+
+
+def test_budget_batches_bound_actions_and_board_size():
+    from types import SimpleNamespace
+
+    items = [(SimpleNamespace(num_actions=a, obj_cards=[0] * c), i)
+             for i, (a, c) in enumerate([(2, 10)] * 300 + [(40, 20)] * 50 + [(3, 120)] * 100)]
+    subs = list(budget_batches(items, budget=4096, attention_budget=1 << 18))
+    assert sorted(i for sub in subs for _, i in sub) == list(range(len(items)))  # every item exactly once
+    for sub in subs:
+        assert max(d.num_actions for d, _ in sub) * len(sub) <= 4096
+        assert max(len(d.obj_cards) for d, _ in sub) ** 2 * len(sub) <= 1 << 18
