@@ -4,11 +4,14 @@ of metrics/evals). Task Scheduler runs it daily at 22:00 (registered by scripts/
 
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -DryRun   # report the checks and the command
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force    # start now, even outside 21:00-07:00
+    powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 18  # from daytime to 06:45
 
+A run is capped at -MaxHours (default 9). A 9-hour daytime start would still be going at 22:00, so the scheduled
+run skips, and would end hours before 06:45; raise the cap to train straight through the night.
 Skips (and says why in runs/logs/nightly.log) if a run is already going or it's outside the overnight window.
 Training output goes to runs/logs/rl-multi5-<date>-<time>.log / .err; the PID is in runs/logs/rl-multi5.pid.
 #>
-param([switch]$DryRun, [switch]$Force)
+param([switch]$DryRun, [switch]$Force, [double]$MaxHours = 9.0)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -35,7 +38,6 @@ $decks = @(
 $evalDecks = @('Mono-Green Landfall', 'Azorius Control', 'Izzet Spellementals')
 $heldOut = @('Mono-Green Landfall', 'Azorius Control')
 $stopAt = '06:45'  # the deadline is checked between iterations; an iteration plus its eval can add ~15 minutes
-$maxHours = 9.0
 
 function Say([string]$msg) {
     $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $(if ($DryRun) { '[dry run] ' })$msg"
@@ -56,7 +58,7 @@ if (Test-Path $pidFile) {
 $now = Get-Date
 $end = [datetime]::ParseExact("$($now.ToString('yyyy-MM-dd')) $stopAt", 'yyyy-MM-dd HH:mm', $null)
 if ($now -ge $end) { $end = $end.AddDays(1) }
-$hours = [math]::Min($maxHours, ($end - $now).TotalHours)
+$hours = [math]::Min($MaxHours, ($end - $now).TotalHours)
 if (-not $Force -and $now.Hour -ge 7 -and $now.Hour -lt 21) {
     Say "skip: $($now.ToString('HH:mm')) is outside the overnight window (use -Force to run anyway)"
     if (-not $DryRun) { exit 0 }
