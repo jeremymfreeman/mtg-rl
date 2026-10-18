@@ -416,3 +416,30 @@ decks at a time (`mtgrl/curriculum.py`, `--curriculum`):
   lowest. First in focus: Dimir Excruciator (70%) and Izzet Spellementals (68%).
 - The training plot shows the review games during the curriculum (results/multi5_curriculum.png has the focus
   decks).
+
+## 2026-10-17/18: first night of the curriculum
+
+**Faster play.** Since 2026-10-16 (`perf(model)`), the network projects the card table once and reuses it during
+play instead of on every decision (43 -> 1.2 ms a decision). Iterations 361-380 averaged 437 s (282-617 s,
+depending on the focus decks), against 664 s for 357-360 on the full pool; the change and the deck mix both count.
+
+**Run of 2026-10-17 22:00 (iterations 360 -> 380, 2.4 h of training).**
+- Dimir Excruciator was done at iteration 363 (74% against Hard over 3 iterations) and Izzet Spellementals at 376
+  (71%, up from 64% at 361).
+- Mardu Discard came into focus at Hard (49-70% an iteration, 64% at 380), then Dimir Midrange at Medium (50-62%).
+- Review games against Hard: 28% (361-370), 33% (371-380); ~55 games an iteration, and the done decks are now
+  among them, so this isn't a clean measure of forgetting.
+- 11 of ~4,460 training games failed and were dropped: Legacy Doomsday timeouts, Pauper Mono Red Madness at the
+  3 GB memory guard, and two engine panics in `stack.rs` ("resolution abandonment cannot clear a buried ability
+  continuation").
+- The PC was shut down from the Start menu at 01:20, during the iteration-380 eval:
+
+| Deck | Iteration 380 vs Hard | Iterations 270–340 (mean) |
+|---|---|---|
+| Mono-Green (held out) | 41.0% (41/100), ECE 0.16 | 42.8% |
+| Azorius (held out) | 83.5% (81/97), ECE 0.37 | 78.4% |
+| Izzet (trained) | not finished | 67.3% |
+
+Resumed 2026-10-18 14:32 from iteration 380 with `nightly_rl.ps1 -Force -MaxHours 18`, which runs to 06:45 (the
+22:00 run then skips). `-MaxHours` is new: the 9-hour cap would have ended a daytime start at ~23:30, with the 22:00
+run already skipped.

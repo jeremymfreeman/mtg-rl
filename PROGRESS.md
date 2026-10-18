@@ -30,6 +30,8 @@ changes and results is [HISTORY.md](HISTORY.md); how the system works is in [REA
   `runs/logs/nightly.log`.
 - The PC must stay on and signed in overnight; locking the screen is fine.
 - Change the time or remove it: `scripts/schedule_nightly.ps1 -At 23:00` / `-Remove`.
+- Start it by hand in the daytime: `scripts/nightly_rl.ps1 -Force -MaxHours 18` trains through to 06:45 (the 22:00
+  run then skips). Without `-MaxHours` a run is capped at 9 hours.
 
 **Paused:** the Mono-Green run (`runs/rl`) at iteration 20, vs Hard.
 
