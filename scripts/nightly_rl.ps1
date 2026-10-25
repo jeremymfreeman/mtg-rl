@@ -6,8 +6,11 @@ of metrics/evals). Task Scheduler runs it daily at 22:00 (registered by scripts/
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force    # start now, even outside 21:00-07:00
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 18  # from daytime to 06:45
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 20 -StopAt 20:00  # to 8 pm
+    powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 168 -StopAt none  # until stopped
 
-A run ends at -StopAt (default 06:45) and is capped at -MaxHours (default 9). A 9-hour daytime start would still be
+A run ends at -StopAt (default 06:45; 'none' for no clock deadline) and is capped at -MaxHours (default 9). To stop a
+run early, end the training process tree (taskkill /T /F /PID <pid in runs/logs/rl-multi5.pid>): the run resumes from
+its last saved iteration, and this script still refreshes the results. A 9-hour daytime start would still be
 going at 22:00, so the scheduled run skips, and would end hours before 06:45; raise the cap to train straight through
 the night.
 Skips (and says why in runs/logs/nightly.log) if a run is already going or it's outside the overnight window.
@@ -58,9 +61,12 @@ if (Test-Path $pidFile) {
 }
 
 $now = Get-Date
-$end = [datetime]::ParseExact("$($now.ToString('yyyy-MM-dd')) $StopAt", 'yyyy-MM-dd HH:mm', $null)
-if ($now -ge $end) { $end = $end.AddDays(1) }
-$hours = [math]::Min($MaxHours, ($end - $now).TotalHours)
+$hours = $MaxHours
+if ($StopAt -ne 'none') {
+    $end = [datetime]::ParseExact("$($now.ToString('yyyy-MM-dd')) $StopAt", 'yyyy-MM-dd HH:mm', $null)
+    if ($now -ge $end) { $end = $end.AddDays(1) }
+    $hours = [math]::Min($MaxHours, ($end - $now).TotalHours)
+}
 if (-not $Force -and $now.Hour -ge 7 -and $now.Hour -lt 21) {
     Say "skip: $($now.ToString('HH:mm')) is outside the overnight window (use -Force to run anyway)"
     if (-not $DryRun) { exit 0 }
