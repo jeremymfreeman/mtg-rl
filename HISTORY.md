@@ -443,3 +443,73 @@ depending on the focus decks), against 664 s for 357-360 on the full pool; the c
 Resumed 2026-10-18 14:32 from iteration 380 with `nightly_rl.ps1 -Force -MaxHours 18`, which runs to 06:45 (the
 22:00 run then skips). `-MaxHours` is new: the 9-hour cap would have ended a daytime start at ~23:30, with the 22:00
 run already skipped.
+
+## 2026-10-18/19: second curriculum run
+
+The run started at 14:32 from iteration 380 ended at 00:40 on 2026-10-19, during iteration 434, when the PC was
+shut down from the Start menu: 53 iterations, 11,711 training games (161 failed).
+- Mardu Discard was set aside at iteration 403 (57% against Hard after 40 iterations) and Dimir Midrange at 416
+  (50%). Boros Dragons came into focus at Medium (403) and moved up to Hard at 416.
+- Pauper: Grixis Affinity came into focus at Hard at 417 and was done at 433 (71%). Its games made iterations
+  417-433 slow (1,245 s on average, against 302-426 s before) and caused most failures (timeouts and the 3 GB
+  memory guard): 92 of 2,912 games in 421-433.
+- Review games against Hard: 35.3% (381-400), 40.3% (401-420), 37.3% (421-433).
+
+| Deck | Iteration 400 vs Hard | Iteration 420 vs Hard |
+|---|---|---|
+| Mono-Green (held out) | 42% | 35% |
+| Azorius (held out) | 86% | 86% |
+| Izzet (trained) | 57% | 56% |
+
+## 2026-10-24: a 19-hour run, and a paired comparison
+
+`nightly_rl.ps1` has a `-StopAt` time (default 06:45), so a run can end at a set time. Resumed at 01:04 from
+iteration 433 with `-Force -MaxHours 20 -StopAt 20:00`; it ended at 20:05 at iteration 522: 89 iterations,
+19,829 training games (107 failed), 2.08 million decisions. Discord, Spotify, Steam, Riot Client and SignalRGB were
+closed first (free memory 12 -> 21.6 GB).
+
+**Curriculum.** 7 of the 27 decks are now done.
+
+| Deck | Result |
+|---|---|
+| Vintage: Dredge | done at 440 (71% against Hard) |
+| Pioneer: Jeskai Lessons | Medium -> Hard at 442, done at 459 (72%) |
+| Boros Dragons | set aside at 443 (42% against Hard after 40 iterations) |
+| Starter: Azorius Flyers | set aside at 483 (17% against Medium) |
+| Modern: Esper Blink | set aside at 499 (62% against Hard) |
+| Pioneer: Azorius Control | Medium -> Hard at 491, done at 502 (72%) |
+| Legacy: Doomsday | done at 504 (76%); its games took iterations 500-504 to ~2,000 s each |
+| Vintage: Sphere Shops, Legacy: Oops! All Spells | in focus at the end, ~50% and ~55-60% against Hard |
+
+Review games against Hard (every deck not in focus, ~56 an iteration): 40.9% (434-450), 41.8% (451-467), 46.2%
+(468-484), 42.6% (485-500), 41.0% (501-522), against 30.8% when the curriculum started (361-380). Failed games
+fell from 92 of 2,912 (421-433, Grixis Affinity in focus) to 32 of 4,928 (501-522).
+
+**Hard evals during the run** (100 games per deck, about ±10 points):
+
+| Iteration | 440 | 460 | 480 | 500 | 520 |
+|---|---|---|---|---|---|
+| Mono-Green (held out) | 45% | 49% | 47% | 47% | 47% |
+| Azorius (held out) | 79% | 67% | 75% | 81% | 78% |
+| Izzet (trained) | 51% | 49% | 52% | 32% | 42% |
+
+The value head's calibration on Azorius got much better during the run: ECE 0.31-0.48 at iterations 380-440, 0.23
+at 460, 0.14 at 480 and 0.04-0.08 at 500 and 520 (Pioneer Azorius Control, a similar deck, was in focus from 483).
+
+**Paired comparison, iteration 433 vs 522.** 300 games per deck against Hard with the nightly evals' seeds
+(50,000,000 + i, seat i % 2, greedy), so game i of one checkpoint pairs with game i of the other; 14 workers, 177
+minutes (`runs/multi5/compare/oct24/compare.py`; each game in `results/multi5_paired_433_522.jsonl`). Four Azorius
+games of 433 and five of 522 failed (engine errors, and one at the 3 GB memory guard); 291 Azorius games pair.
+
+| Deck | Iteration 433 | Iteration 522 | Difference (95% CI) | Games turned into wins / losses |
+|---|---|---|---|---|
+| Mono-Green (held out) | 43.0% | 52.0% | +9.0 (+2.9 to +15.1) | 58 / 31 |
+| Azorius (held out) | 83.1% | 82.7% | -1.0 (-7.2 to +5.1) | 40 / 43 |
+| Izzet (trained) | 58.0% | 49.0% | -9.0 (-15.5 to -2.5) | 37 / 64 |
+
+- **Mono-Green improved**, outside the noise, and is above 50% against Hard for the first time (45.3% at iteration
+  0, 42.8% on average at 270-340). Which of the day's training did it is not known.
+- **Izzet is being forgotten.** It was done at iteration 376; since then it is one of ~25 review decks sharing ~56
+  games an iteration, about 2 games each. Its eval win rate went 67% (340) -> 56% (420) -> 49% here. Options: a
+  bigger review share for done decks, or putting a done deck back in focus when its review win rate drops.
+- **Azorius is unchanged.**
