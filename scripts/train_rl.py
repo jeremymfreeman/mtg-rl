@@ -10,6 +10,7 @@ review the other decks against Hard. --decks gives the order.
 
     python scripts/train_rl.py --init runs/imitation/model.pt --out runs/rl --hours 6
     python scripts/train_rl.py --out runs/rl --resume --hours 6
+    python scripts/train_rl.py @scripts/multi5.args --resume --hours 24   # the multi-deck run; @file: one arg per line
 
 Writes runs/rl/latest.pt, checkpoints, metrics.jsonl (one line per iteration) and evals.jsonl.
 """
@@ -72,7 +73,7 @@ def write_state(path: Path, state: dict) -> None:
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser()
+    ap = argparse.ArgumentParser(fromfile_prefix_chars="@")
     ap.add_argument("--init", default="runs/imitation/model.pt", help="starting checkpoint")
     ap.add_argument("--out", default="runs/rl")
     ap.add_argument("--resume", action="store_true")
