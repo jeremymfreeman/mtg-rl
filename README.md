@@ -35,6 +35,7 @@ scripts/          engine build, data generation, training, evaluation, plots
 data/             card_vectors.npz (committed)
 results/          plots and the result numbers quoted in the docs (committed)
 runs/             checkpoints, logs, imitation data (gitignored)
+checkpoints/      the multi-deck run's latest state, gzipped, to continue it on another machine (committed)
 tests/            pytest: bindings, env, encoder, model, PPO, card vectors
 ```
 
@@ -79,6 +80,29 @@ python -m venv .venv-cpu
 .venv-cpu/Scripts/python -m pip install numpy pebble     # same numpy version as .venv
 cmd //c "mklink /J .venv-cpu\Lib\site-packages\mtgrl_engine .venv\Lib\site-packages\mtgrl_engine"
 ```
+
+On Linux the same steps should work with `.venv/bin/` for `.venv/Scripts/`, `lib/python3.X/site-packages` for
+`Lib\site-packages` and `ln -s` for `mklink /J` (untested).
+
+### Continuing the multi-deck run on another machine
+
+The run's latest checkpoint, optimizer and curriculum state are committed, gzipped, in `checkpoints/multi5/`
+(with `iter_0000.pt`, the imitation start, and `iter_0522.pt`, the best checkpoint on the eval decks), so a clone
+can pick up where the run stopped. After the setup above:
+
+```bash
+python scripts/run_snapshot.py restore     # unpacks into runs/multi5/rl_vectors/, with the run's metrics
+powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 168 -StopAt none   # Windows
+
+mkdir -p runs/logs                         # Linux: the same run, by hand
+nohup .venv/bin/python scripts/train_rl.py @scripts/multi5.args --resume --hours 168 \
+    > runs/logs/rl-multi5.log 2> runs/logs/rl-multi5.err &
+```
+
+The run's arguments are in `scripts/multi5.args`, one per line. It uses as many workers as there are CPU threads
+minus 2 (`--workers N` to change it): ~0.5 GB of memory each with `.venv-cpu`, ~1.5 GB without. To bring the run
+back, stop it (it resumes from its last finished iteration), then `python scripts/run_snapshot.py export`, commit
+`checkpoints/` and `results/`, push, and `python scripts/run_snapshot.py restore --force` on the other machine.
 
 ## Running games from the command line
 
