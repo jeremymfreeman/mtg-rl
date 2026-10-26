@@ -566,7 +566,7 @@ stayed at ~0.16.
 | Azorius (held out) | 54.5% | 82.7% | 77.4% | -5.2 (-11.4 to +1.1) | +23.0 (+15.2 to +30.9) |
 | Mono-Green (held out) | 47.0% | 52.0% | 48.0% | -4.0 (-10.0 to +2.0) | +1.0 (-5.6 to +7.6) |
 | Izzet (trained) | 33.0% | 49.0% | 44.1% | -4.7 (-10.9 to +1.5) | +11.4 (+5.2 to +17.5) |
-| All three, pooled | 44.8% | 61.0% | 56.4% | -4.6 (-8.2 to -1.1) | +11.6 (+7.6 to +15.6) |
+| All three, pooled | 44.7% | 61.1% | 56.4% | -4.6 (-8.2 to -1.1) | +11.6 (+7.6 to +15.6) |
 
 - **The training decks kept improving and the eval decks slipped.** Review win rate rose ~7 points, but all three
   eval decks lost 4-5 points against 522; pooled, the drop is outside the noise. Iteration 522 is the best measured
