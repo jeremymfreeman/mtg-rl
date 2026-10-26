@@ -88,7 +88,7 @@ def _workers_import_from(env: Path) -> None:
     import sysconfig
 
     ours = os.path.normcase(sysconfig.get_paths()["purelib"])
-    theirs = str(env / "Lib" / "site-packages")
+    theirs = sysconfig.get_paths(vars={"base": str(env), "platbase": str(env)})["purelib"]  # Lib/ or lib/pythonX.Y/
     original = getattr(spawn.get_preparation_data, "__wrapped__", spawn.get_preparation_data)
 
     def get_preparation_data(name):
