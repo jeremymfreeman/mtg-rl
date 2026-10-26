@@ -513,3 +513,64 @@ games of 433 and five of 522 failed (engine errors, and one at the 3 GB memory g
   games an iteration, about 2 games each. Its eval win rate went 67% (340) -> 56% (420) -> 49% here. Options: a
   bigger review share for done decks, or putting a done deck back in focus when its review win rate drops.
 - **Azorius is unchanged.**
+
+## 2026-10-25/26: a 23-hour run, and iterations 0, 522 and 682 side by side
+
+**Iteration 0 vs 433 vs 522** (played 10-24 23:28 to 10-25 01:53, the same 300 deals per deck as above; each game
+in `results/multi5_paired_0_522_682.jsonl`). Iteration 0 is `iter_0000.pt`, the imitation model before any RL.
+
+| Deck | Iteration 0 | Iteration 433 | Iteration 522 | 522 - 0 (95% CI) |
+|---|---|---|---|---|
+| Azorius (held out) | 54.5% | 83.1% | 82.7% | +27.8 (+20.5 to +35.0) |
+| Mono-Green (held out) | 47.0% | 43.0% | 52.0% | +5.0 (-1.6 to +11.6) |
+| Izzet (trained) | 33.0% | 58.0% | 49.0% | +16.0 (+9.5 to +22.5) |
+
+**The run.** `nightly_rl.ps1 -StopAt none` runs until it is stopped (commit c3f1bdb). Resumed at 11:03 on 10-25
+from iteration 522 with `-Force -MaxHours 168 -StopAt none`; ended by `taskkill` at 10:30 on 10-26, as asked (exit
+code 1 is the kill; the iteration in progress was lost). 160 iterations (522 -> 682), ~8.8 minutes each, 35,712
+training games (128 failed), 2.78 million decisions. The multi-deck run is now at 151,892 training games (876
+failed) and 11.2 million decisions.
+
+**Curriculum.** One more deck done, 8 of 27. The decks now coming off the queue are harder: six of the nine that
+were in focus were set aside after 40 iterations, three of them still at Medium.
+
+| Deck | Result |
+|---|---|
+| Legacy: Oops! All Spells | done at 528 (71% against Hard) |
+| Vintage: Sphere Shops | set aside at 542 (68% against Hard) |
+| Modern: Affinity | Medium -> Hard at 546, set aside at 568 (55% against Hard) |
+| Pioneer: Abzan Greasefang | Medium -> Hard at 556, set aside at 582 (44% against Hard) |
+| Pauper: Mono Red Rally | started at Hard (568), set aside at 608 (64%) |
+| Pioneer: Izzet Prowess | set aside at 622 (42% against Medium) |
+| Legacy: Eldrazi | set aside at 648 (40% against Medium) |
+| Pauper: Elves | set aside at 662 (42% against Medium) |
+| Pauper: Madness Burn, Starter: Green Stompy | in focus at the end: 62% against Hard (Hard from 665), 43% against Easy |
+
+Review games against Hard: 41.0% (501-522), 44.8% (523-540), 44.5% (541-560), 44.4% (561-580), 45.5% (581-600),
+46.5% (601-620), 44.9% (621-640), 48.6% (641-660), 47.7% (661-682). The value head's Brier score on training games
+stayed at ~0.16.
+
+**Hard evals during the run** (100 games per deck, about ±10 points):
+
+| Iteration | 540 | 560 | 580 | 600 | 620 | 640 | 660 | 680 |
+|---|---|---|---|---|---|---|---|---|
+| Mono-Green (held out) | 56% | 48% | 46% | 40% | 40% | 43% | 45% | 50% |
+| Azorius (held out) | 85% | 70% | 71% | 79% | 78% | 78% | 77% | 78% |
+| Izzet (trained) | 36% | 42% | 42% | 47% | 37% | 42% | 43% | 35% |
+
+**Paired comparison, iterations 0, 522 and 682** (300 games per deck against Hard, same seeds; 93 minutes for the
+682 games).
+
+| Deck | Iteration 0 | Iteration 522 | Iteration 682 | 682 - 522 (95% CI) | 682 - 0 (95% CI) |
+|---|---|---|---|---|---|
+| Azorius (held out) | 54.5% | 82.7% | 77.4% | -5.2 (-11.4 to +1.1) | +23.0 (+15.2 to +30.9) |
+| Mono-Green (held out) | 47.0% | 52.0% | 48.0% | -4.0 (-10.0 to +2.0) | +1.0 (-5.6 to +7.6) |
+| Izzet (trained) | 33.0% | 49.0% | 44.1% | -4.7 (-10.9 to +1.5) | +11.4 (+5.2 to +17.5) |
+| All three, pooled | 44.8% | 61.0% | 56.4% | -4.6 (-8.2 to -1.1) | +11.6 (+7.6 to +15.6) |
+
+- **The training decks kept improving and the eval decks slipped.** Review win rate rose ~7 points, but all three
+  eval decks lost 4-5 points against 522; pooled, the drop is outside the noise. Iteration 522 is the best measured
+  checkpoint on the eval decks (a copy is in `runs/multi5/compare/oct24/iter_0522.pt`).
+- **Against iteration 0, RL still helps** on Azorius and Izzet; on Mono-Green the gain is within the noise.
+- **Next:** keep the checkpoint with the best held-out evals rather than the latest; a bigger review share for done
+  decks (Izzet, done at 376, is still drifting); a lower learning rate for the late curriculum.
