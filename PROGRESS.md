@@ -75,8 +75,10 @@ python scripts/plot_results.py                        # refresh results/*.png fr
    Standard pool) would add far more card variety. Each new deck has to be fully supported (`deck_gaps`).
 4. **Calibration after the value fix.** Re-run `scripts/calibrate.py` on the new model. Imitation could use the
    same idea: train the value on a few decisions per game, or on a TD target.
-5. **Search on top of the network:** determinized lookahead/ISMCTS with the policy as prior and the value as
-   evaluator. Engine steps cost ~10 ms, so the learned value is what makes search affordable.
+5. **Search on top of the network:** done (`mtgrl/search.py`): +3.6 to +12.6 points against Easy with iteration
+   522, ~9 pooled, at ~1.5-2 minutes a turn. Next is making it cheaper and the network better from it: expert
+   iteration on search's moves, a calibrated value, searching only uncertain decisions, pruning and tree reuse,
+   better world sampling, an opponent model (HISTORY.md, 2026-10-26/28).
 6. **Hard / VeryHard** on held-out decks as the final benchmark.
 
 Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.

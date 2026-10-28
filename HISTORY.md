@@ -574,3 +574,124 @@ stayed at ~0.16.
 - **Against iteration 0, RL still helps** on Azorius and Izzet; on Mono-Green the gain is within the noise.
 - **Next:** keep the checkpoint with the best held-out evals rather than the latest; a bigger review share for done
   decks (Izzet, done at 376, is still drifting); a lower learning rate for the late curriculum.
+
+## 2026-10-26/28: training on the lab machine, and search on top of the network
+
+**Setup.** The run moved to a lab machine (`run_snapshot.py restore` from commit ff3f43a) and resumed from iteration
+682 with 8 workers at `nice 5` (`runs/search_eval/train.sh`, in `results/search_eval/`), sharing the CPU with the
+search evaluation below (14 workers). It stopped at its deadline at 10:14 on 10-28, at iteration 875: 193
+iterations, 43,089 training games (143 failed), ~10.2 minutes of training per iteration against ~6.9 on the desktop
+(522-682). The worker count changes speed only: games are seeded, so the same seed plays the same game with any
+number of workers. `stack.rs:109` ("resolution abandonment cannot clear a buried ability continuation") is still
+the most common engine panic (98 in the error log). Logs: `results/logs_2026-10-28/`.
+
+**Curriculum.** Two more decks done, 10 of 27: Pauper: Madness Burn at 694 (71% against Hard) and Pauper: Mono Red
+Madness at 731 (76%). Set aside after 40 iterations: Starter: Green Stompy (37% against Easy), Pioneer: Mono-Red
+Prowess (58% Hard), Starter: Red Deck Wins (54% Hard), Pauper: White Aggro (46% Medium), Starter: White Weenie
+(52% Medium), Mardu Discard (64% Hard), Dimir Midrange (48% Hard), Boros Dragons (45% Hard), Starter: Azorius
+Flyers (36% Medium). In focus at the end: Modern: Esper Blink and Vintage: Sphere Shops, both ~50-60% against Hard.
+
+Review games against Hard: 45.9% on average over 523-682 (desktop), 50.2% over 683-875 (48.7% for 683-722, 51.5%,
+49.7%, 51.3%, 49.6% for the next 40-iteration blocks). Value Brier on training games 0.167 (0.156 for 523-682).
+
+**Hard evals during the run** (100 games per deck, about ±10 points):
+
+| Iteration | 700 | 720 | 740 | 760 | 780 | 800 | 820 | 840 | 860 | Mean 700-860 | Mean 540-680 (desktop) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Mono-Green (held out) | 35% | 24% | 41% | 46% | 44% | 56% | 36% | 46% | 43% | 41.2% | 46.0% |
+| Azorius (held out) | 88% | 80% | 81% | 74% | 78% | 75% | 80% | 83% | 78% | 79.7% | 77.0% |
+| Izzet (trained) | 27% | 39% | 45% | 44% | 31% | 32% | 41% | 40% | 37% | 37.3% | 40.5% |
+
+The pattern of 522-682 continued: the training decks keep improving and the eval decks don't. Iteration 522 is still
+the best measured checkpoint on the eval decks.
+
+**Search** (`mtgrl/search.py`, `--agent search` in `scripts/evaluate.py`). Information-set MCTS with PUCT: each
+simulation samples a world the agent can't tell from the real one (`Game.search_world`: the opponent's hand and
+library resampled from their decklist, the agent's own unknown library order reshuffled, the engine's RNG
+reseeded), the policy gives the priors, and the value scores the leaves. Thinking time is 20 s + 12 s per turn
+number, at most 180 s a turn and 60 s a decision; that came to ~57 simulations and ~10 s a decision.
+
+**Network vs network + search**, iteration 522 against Easy, 100 games per deck per batch on the same seeds for
+both agents (seed 70,000,000 + 1000 × batch), 5 batches, 14 workers (`runs/search_eval/campaign.sh`, each batch in
+`results/search_eval/b*/`, table from `scripts/search_summary.py`). The campaign was stopped during Azorius batch 4,
+so Azorius has 4 batches.
+
+| Deck | Network | Network + search | Difference | Thinking per turn (mean / max) | Search changed the move |
+|---|---|---|---|---|---|
+| Azorius Control | 84.0% (80-87%, n=394) | 94.5% (92-96%, n=399) | +10.5 | 119 s / 199 s | 5% |
+| Izzet Spellementals | 49.0% (45-53%, n=500) | 61.6% (57-66%, n=500) | +12.6 | 76 s / 192 s | 6% |
+| Mono-Green Landfall | 53.8% (49-58%, n=500) | 57.4% (53-62%, n=500) | +3.6 | 88 s / 248 s | 7% |
+| All three, pooled | ~60.6% | ~69.5% | ~+8.9 | | |
+
+- **Against Easy here vs Hard on the desktop.** Without search, iteration 522 scored nearly the same against Easy
+  here (84.0 / 49.0 / 53.8%) as against Hard in the desktop's paired comparison (82.7 / 49.0 / 52.0%), as expected
+  from the built-in levels playing about equally on these decks. Search hasn't been run against Hard yet.
+- **Search is the biggest gain since RL started**, ~9 points pooled; 193 more training iterations gave none on
+  these decks. Changing only 5-7% of the moves is enough, so those few decisions matter.
+- **It's slow**: ~1.5-2 minutes a turn against ~2 s for the network alone.
+- **The value head is underconfident in close positions** (Mono-Green, first decision of each turn: predicted
+  0.16 -> 48% actual wins, 0.25 -> 59%, 0.45 -> 74%; ECE 0.19). Search scores its leaves with this value, so its
+  errors become search errors.
+
+**Win rate by deck, at the start vs now** (training games; the original 5 decks from iterations 1-10, against
+Easy, which plays about like Hard; the 22 decks added at 347 from iterations 347-360, against Hard; "now" is
+iterations 836-875, against Hard except Starter: Azorius Flyers, partly against Medium). Each deck has only ~2
+review games an iteration, so each "now" figure rests on ~70-80 games, about ±11 points.
+
+| Deck | Start | Now | Change |
+|---|---|---|---|
+| Legacy: Doomsday | 26.4% | 73.8% | +47.4 |
+| Vintage: Dredge | 37.9% | 72.1% | +34.2 |
+| Pauper: Mono Red Madness | 1.7% | 63.3% | +61.6 |
+| Pioneer: Azorius Control | 30.7% | 62.9% | +32.2 |
+| Dimir Excruciator | 44.3% | 62.3% | +18.0 |
+| Legacy: Oops! All Spells | 22.6% | 60.4% | +37.8 |
+| Pauper: Mono Red Rally | 14.8% | 54.2% | +39.4 |
+| Vintage: Sphere Shops | 23.3% | 53.3% | +30.0 |
+| Mardu Discard | 37.8% | 53.0% | +15.2 |
+| Pauper: Grixis Affinity | 35.8% | 51.3% | +15.5 |
+| Legacy: Eldrazi | 18.3% | 51.1% | +32.8 |
+| Modern: Esper Blink | 37.6% | 50.5% | +12.9 |
+| Dimir Midrange | 33.1% | 50.1% | +17.0 |
+| Modern: Affinity | 23.7% | 49.3% | +25.6 |
+| Pauper: Madness Burn | 6.5% | 49.2% | +42.7 |
+| Starter: Red Deck Wins | 1.4% | 48.9% | +47.5 |
+| Pauper: Elves | 12.2% | 46.6% | +34.4 |
+| Boros Dragons | 40.9% | 46.6% | +5.7 |
+| Pioneer: Jeskai Lessons | 39.1% | 43.6% | +4.5 |
+| Izzet Spellementals | 47.1% | 43.6% | -3.5 |
+| Pioneer: Mono-Red Prowess | 4.5% | 40.4% | +35.9 |
+| Pioneer: Abzan Greasefang | 21.6% | 39.3% | +17.7 |
+| Pauper: White Aggro | 0.5% | 35.2% | +34.7 |
+| Starter: White Weenie | 0.0% | 32.5% | +32.5 |
+| Starter: Green Stompy | 11.4% | 30.7% | +19.3 |
+| Pioneer: Izzet Prowess | 20.7% | 30.5% | +9.8 |
+| Starter: Azorius Flyers | 31.2% | 29.9% | -1.3 |
+| Held out: Azorius Control (paired, vs Hard) | 54.5% (iteration 0) | 82.7% (522) / ~78% (700-860 evals) | +28.2 at 522 |
+| Held out: Mono-Green Landfall (paired, vs Hard) | 47.0% (iteration 0) | 52.0% (522) / ~41% (700-860 evals) | +5.0 at 522 |
+
+The four decks dropped from the pool at 353 (Legacy: Izzet Delver, Modern: Izzet Prowess, Pioneer: Rakdos
+Sacrifice, Vintage: Doomsday) have no "now". Izzet Spellementals, done at 376 (71%), is the clearest case of
+forgetting: it was in focus once and has only had review games since.
+
+**Next: better play from each simulation and each training game, rather than more of either.**
+1. **Train the network on search's answers (expert iteration, as in AlphaZero).** Play training games with
+   search on, then train the policy toward search's visit counts and the value toward the game results of those
+   games. The network learns what search found, and search then starts from better priors, so each simulation
+   is worth more. Search changes only 5-7% of moves, so the target can be just those decisions (or decisions where
+   search and the policy disagree), which keeps the extra cost low.
+2. **Calibrate the value before trusting it at the leaves.** It is underconfident in close positions (above).
+   Cheap first step: temperature/Platt scaling from `scripts/calibrate.py` applied inside search. Better: a value
+   target from search-improved games, and a held-out calibration check in the nightly evals.
+3. **Search only where it matters.** Spend the time budget on decisions where the policy is unsure (top two
+   priors close, high entropy) or the value swings between worlds, and play the network's move elsewhere. Log
+   which decisions search changes, by type (attacks, blocks, casting, targets), to learn where to look first.
+4. **Prune and reuse.** Only consider the top-k actions by prior at the root (progressive widening below it), and
+   keep the subtree of the chosen move for the next decision of the same turn instead of starting over.
+5. **Better worlds.** Sample the opponent's hidden cards in line with what they've done (cards not played with
+   mana open, mulligans, cards kept), not uniformly from the decklist, so fewer worlds give the same accuracy.
+6. **Model the real opponent.** Search assumes the opponent plays like Scry; it actually plays the built-in AI.
+   An opponent-policy head trained on the built-in AI's moves (the imitation data has them) would predict its
+   replies better.
+7. **Keep what already works.** Pick checkpoints by held-out evals (522 is still the best), give done decks a
+   bigger review share (Izzet), and confirm search's gain against Hard on the desktop's paired seeds.
