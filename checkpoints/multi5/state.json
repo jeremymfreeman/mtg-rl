@@ -1,11 +1,11 @@
 {
-  "iteration": 682,
+  "iteration": 875,
   "level": 3,
-  "seed": 152768,
+  "seed": 196000,
   "recent": [
-    0.49107142857142855,
-    0.5267857142857143,
-    0.53125
+    0.5580357142857143,
+    0.5133928571428571,
+    0.5515695067264574
   ],
   "promotions": [
     {
@@ -19,110 +19,108 @@
   ],
   "initial_eval_done": true,
   "deck_seconds": {
-    "Dimir Midrange": 20.2,
-    "Modern: Affinity": 28.7,
-    "Starter: Azorius Flyers": 8.2,
-    "Pioneer: Izzet Prowess": 8.7,
-    "Pioneer: Jeskai Lessons": 69.2,
-    "Modern: Esper Blink": 24.2,
-    "Legacy: Eldrazi": 25.6,
-    "Pauper: White Aggro": 8.5,
-    "Pauper: Mono Red Rally": 20.5,
-    "Starter: Green Stompy": 1.8,
-    "Legacy: Doomsday": 186.3,
-    "Boros Dragons": 10.2,
+    "Dimir Midrange": 31.7,
+    "Modern: Affinity": 81.0,
+    "Starter: Azorius Flyers": 17.9,
+    "Pioneer: Izzet Prowess": 14.7,
+    "Pioneer: Jeskai Lessons": 101.3,
+    "Modern: Esper Blink": 49.3,
+    "Legacy: Eldrazi": 28.5,
+    "Pauper: White Aggro": 24.9,
+    "Pauper: Mono Red Rally": 24.5,
+    "Starter: Green Stompy": 7.4,
+    "Legacy: Doomsday": 246.7,
+    "Boros Dragons": 14.6,
     "Legacy: Izzet Delver": 89.5,
     "Pioneer: Rakdos Sacrifice": 40.4,
-    "Legacy: Oops! All Spells": 18.7,
+    "Legacy: Oops! All Spells": 22.7,
     "Vintage: Doomsday": 83.2,
-    "Pauper: Elves": 49.3,
+    "Pauper: Elves": 53.0,
     "Modern: Izzet Prowess": 58.2,
-    "Pioneer: Azorius Control": 74.1,
-    "Vintage: Dredge": 14.7,
-    "Izzet Spellementals": 16.6,
-    "Pauper: Madness Burn": 68.0,
-    "Mardu Discard": 6.3,
-    "Pioneer: Abzan Greasefang": 11.2,
-    "Starter: White Weenie": 4.0,
-    "Pauper: Mono Red Madness": 86.1,
-    "Pioneer: Mono-Red Prowess": 9.7,
-    "Pauper: Grixis Affinity": 66.2,
-    "Starter: Red Deck Wins": 7.4,
-    "Dimir Excruciator": 20.7,
-    "Vintage: Sphere Shops": 9.5
+    "Pioneer: Azorius Control": 65.0,
+    "Vintage: Dredge": 21.5,
+    "Izzet Spellementals": 25.7,
+    "Pauper: Madness Burn": 181.1,
+    "Mardu Discard": 11.5,
+    "Pioneer: Abzan Greasefang": 22.2,
+    "Starter: White Weenie": 6.3,
+    "Pauper: Mono Red Madness": 59.3,
+    "Pioneer: Mono-Red Prowess": 25.2,
+    "Pauper: Grixis Affinity": 121.4,
+    "Starter: Red Deck Wins": 13.0,
+    "Dimir Excruciator": 34.4,
+    "Vintage: Sphere Shops": 24.7
   },
   "deck_top_rate": {
-    "Dimir Excruciator": 0.836,
-    "Izzet Spellementals": 0.712,
-    "Mardu Discard": 0.667,
-    "Dimir Midrange": 0.525,
-    "Boros Dragons": 0.4,
-    "Pauper: Grixis Affinity": 0.553,
-    "Vintage: Dredge": 0.665,
-    "Pioneer: Jeskai Lessons": 0.717,
-    "Starter: Azorius Flyers": 0.171,
-    "Modern: Esper Blink": 0.367,
-    "Pioneer: Azorius Control": 0.452,
-    "Legacy: Doomsday": 0.702,
-    "Vintage: Sphere Shops": 0.328,
-    "Legacy: Oops! All Spells": 0.701,
-    "Modern: Affinity": 0.63,
-    "Pioneer: Abzan Greasefang": 0.336,
-    "Pauper: Mono Red Rally": 0.67,
-    "Pioneer: Izzet Prowess": 0.37,
-    "Legacy: Eldrazi": 0.447,
-    "Pauper: Elves": 0.464,
-    "Starter: Green Stompy": 0.08,
-    "Pauper: Madness Burn": 0.444,
-    "Pioneer: Mono-Red Prowess": 0.564,
-    "Starter: Red Deck Wins": 0.516,
-    "Pauper: Mono Red Madness": 0.632,
-    "Pauper: White Aggro": 0.387,
-    "Starter: White Weenie": 0.471
+    "Dimir Excruciator": 0.335,
+    "Izzet Spellementals": 0.488,
+    "Mardu Discard": 0.609,
+    "Dimir Midrange": 0.539,
+    "Boros Dragons": 0.478,
+    "Pauper: Grixis Affinity": 0.491,
+    "Vintage: Dredge": 0.921,
+    "Pioneer: Jeskai Lessons": 0.649,
+    "Starter: Azorius Flyers": 0.282,
+    "Modern: Esper Blink": 0.559,
+    "Pioneer: Azorius Control": 0.636,
+    "Legacy: Doomsday": 0.779,
+    "Vintage: Sphere Shops": 0.742,
+    "Legacy: Oops! All Spells": 0.683,
+    "Modern: Affinity": 0.438,
+    "Pioneer: Abzan Greasefang": 0.466,
+    "Pauper: Mono Red Rally": 0.5,
+    "Pioneer: Izzet Prowess": 0.147,
+    "Legacy: Eldrazi": 0.505,
+    "Pauper: Elves": 0.412,
+    "Starter: Green Stompy": 0.181,
+    "Pauper: Madness Burn": 0.587,
+    "Pioneer: Mono-Red Prowess": 0.574,
+    "Starter: Red Deck Wins": 0.619,
+    "Pauper: Mono Red Madness": 0.489,
+    "Pauper: White Aggro": 0.356,
+    "Starter: White Weenie": 0.187
   },
   "curriculum": {
     "focus": [
       {
-        "deck": "Starter: Green Stompy",
-        "level": 1,
-        "recent": [
-          0.36904761904761907,
-          0.39285714285714285,
-          0.42857142857142855
-        ],
-        "iterations": 34,
-        "attempts": 1
-      },
-      {
-        "deck": "Pauper: Madness Burn",
+        "deck": "Modern: Esper Blink",
         "level": 3,
         "recent": [
-          0.6071428571428571,
-          0.6666666666666666,
-          0.6190476190476191
+          0.5,
+          0.4880952380952381,
+          0.5952380952380952
         ],
-        "iterations": 20,
-        "attempts": 1
+        "iterations": 24,
+        "attempts": 2
+      },
+      {
+        "deck": "Vintage: Sphere Shops",
+        "level": 3,
+        "recent": [
+          0.6309523809523809,
+          0.5119047619047619,
+          0.5476190476190477
+        ],
+        "iterations": 21,
+        "attempts": 2
       }
     ],
     "queue": [
-      "Pioneer: Mono-Red Prowess",
-      "Starter: Red Deck Wins",
-      "Pauper: Mono Red Madness",
-      "Pauper: White Aggro",
-      "Starter: White Weenie",
-      "Mardu Discard",
-      "Dimir Midrange",
-      "Boros Dragons",
-      "Starter: Azorius Flyers",
-      "Modern: Esper Blink",
-      "Vintage: Sphere Shops",
       "Modern: Affinity",
       "Pioneer: Abzan Greasefang",
       "Pauper: Mono Red Rally",
       "Pioneer: Izzet Prowess",
       "Legacy: Eldrazi",
-      "Pauper: Elves"
+      "Pauper: Elves",
+      "Starter: Green Stompy",
+      "Pioneer: Mono-Red Prowess",
+      "Starter: Red Deck Wins",
+      "Pauper: White Aggro",
+      "Starter: White Weenie",
+      "Mardu Discard",
+      "Dimir Midrange",
+      "Boros Dragons",
+      "Starter: Azorius Flyers"
     ],
     "done": [
       {
@@ -164,75 +162,19 @@
         "deck": "Legacy: Oops! All Spells",
         "iteration": 528,
         "win_rate": 0.706
+      },
+      {
+        "deck": "Pauper: Madness Burn",
+        "iteration": 694,
+        "win_rate": 0.706
+      },
+      {
+        "deck": "Pauper: Mono Red Madness",
+        "iteration": 731,
+        "win_rate": 0.764
       }
     ],
     "set_aside": [
-      {
-        "deck": "Mardu Discard",
-        "level": 3,
-        "recent": [
-          0.7023809523809523,
-          0.5833333333333334,
-          0.5714285714285714
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
-      {
-        "deck": "Dimir Midrange",
-        "level": 3,
-        "recent": [
-          0.5714285714285714,
-          0.6190476190476191,
-          0.5
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
-      {
-        "deck": "Boros Dragons",
-        "level": 3,
-        "recent": [
-          0.5125,
-          0.4523809523809524,
-          0.41975308641975306
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
-      {
-        "deck": "Starter: Azorius Flyers",
-        "level": 2,
-        "recent": [
-          0.36904761904761907,
-          0.2976190476190476,
-          0.16666666666666666
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
-      {
-        "deck": "Modern: Esper Blink",
-        "level": 3,
-        "recent": [
-          0.5357142857142857,
-          0.6309523809523809,
-          0.6190476190476191
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
-      {
-        "deck": "Vintage: Sphere Shops",
-        "level": 3,
-        "recent": [
-          0.4880952380952381,
-          0.5,
-          0.6785714285714286
-        ],
-        "iterations": 40,
-        "attempts": 1
-      },
       {
         "deck": "Modern: Affinity",
         "level": 3,
@@ -298,6 +240,105 @@
         ],
         "iterations": 40,
         "attempts": 1
+      },
+      {
+        "deck": "Starter: Green Stompy",
+        "level": 1,
+        "recent": [
+          0.5595238095238095,
+          0.4880952380952381,
+          0.36904761904761907
+        ],
+        "iterations": 40,
+        "attempts": 1
+      },
+      {
+        "deck": "Pioneer: Mono-Red Prowess",
+        "level": 3,
+        "recent": [
+          0.5476190476190477,
+          0.5238095238095238,
+          0.5773809523809523
+        ],
+        "iterations": 40,
+        "attempts": 1
+      },
+      {
+        "deck": "Starter: Red Deck Wins",
+        "level": 3,
+        "recent": [
+          0.5238095238095238,
+          0.5595238095238095,
+          0.5357142857142857
+        ],
+        "iterations": 40,
+        "attempts": 1
+      },
+      {
+        "deck": "Pauper: White Aggro",
+        "level": 2,
+        "recent": [
+          0.5238095238095238,
+          0.5238095238095238,
+          0.4642857142857143
+        ],
+        "iterations": 40,
+        "attempts": 1
+      },
+      {
+        "deck": "Starter: White Weenie",
+        "level": 2,
+        "recent": [
+          0.42857142857142855,
+          0.40476190476190477,
+          0.5238095238095238
+        ],
+        "iterations": 40,
+        "attempts": 1
+      },
+      {
+        "deck": "Mardu Discard",
+        "level": 3,
+        "recent": [
+          0.6666666666666666,
+          0.6666666666666666,
+          0.6428571428571429
+        ],
+        "iterations": 40,
+        "attempts": 2
+      },
+      {
+        "deck": "Dimir Midrange",
+        "level": 3,
+        "recent": [
+          0.5357142857142857,
+          0.6547619047619048,
+          0.47619047619047616
+        ],
+        "iterations": 40,
+        "attempts": 2
+      },
+      {
+        "deck": "Boros Dragons",
+        "level": 3,
+        "recent": [
+          0.4457831325301205,
+          0.43037974683544306,
+          0.4523809523809524
+        ],
+        "iterations": 40,
+        "attempts": 2
+      },
+      {
+        "deck": "Starter: Azorius Flyers",
+        "level": 2,
+        "recent": [
+          0.2976190476190476,
+          0.3333333333333333,
+          0.35714285714285715
+        ],
+        "iterations": 40,
+        "attempts": 2
       }
     ]
   }
