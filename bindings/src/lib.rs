@@ -25,6 +25,7 @@ use engine::types::actions::GameAction;
 use engine::types::card_type::CoreType;
 use engine::types::format::FormatConfig;
 use engine::types::game_state::{GameState, WaitingFor};
+use engine::types::identifiers::ObjectId;
 use engine::types::match_config::MatchConfig;
 use engine::types::player::PlayerId;
 use engine::types::replay::{ReplayHeader, ReplayLog};
@@ -171,6 +172,26 @@ fn encode_state(state: &GameState, viewer: PlayerId) -> Encoded {
         feats.push(f);
     }
     (globals, format!("{:?}", state.phase), ids, names, feats)
+}
+
+/// Shuffle the cards in `player`'s library whose identity `player` doesn't know among their own positions
+/// (CR 401.2: library order is hidden from its owner too). Known cards (revealed, looked at) stay put.
+fn shuffle_unknown_library(state: &mut GameState, player: PlayerId, rng: &mut ChaCha20Rng) {
+    use rand::seq::SliceRandom;
+    let library = &state.players[player.0 as usize].library;
+    let known = |id: &ObjectId| {
+        state.revealed_cards.contains(id)
+            || state.public_revealed_cards.contains(id)
+            || (state.private_look_player == Some(player) && state.private_look_ids.contains(id))
+            || state.viewer_knows_card_identity(player, *id)
+    };
+    let slots: Vec<usize> = (0..library.len()).filter(|&i| !known(&library[i])).collect();
+    let mut cards: Vec<ObjectId> = slots.iter().map(|&i| library[i]).collect();
+    cards.shuffle(rng);
+    let library = &mut state.players[player.0 as usize].library;
+    for (i, id) in slots.into_iter().zip(cards) {
+        library[i] = id;
+    }
 }
 
 /// Uniformly random legal actions (all seats) until the game ends or `max_actions` are taken.
@@ -510,6 +531,28 @@ impl Game {
         let mut copy = self.copy();
         copy.state = sampled;
         copy.cached_actions = None;
+        Ok(copy)
+    }
+
+    /// A world for search from `player`'s point of view: `determinize`, plus the order of `player`'s own
+    /// library is reshuffled (cards `player` knows, e.g. scried to the top, keep their places) and the
+    /// engine's random stream is reseeded. Without these, search would foresee the real draws, shuffles and
+    /// coin flips.
+    fn search_world(&self, player: u8, seed: u64) -> PyResult<Self> {
+        let state = &self.state;
+        let sampled = big_stack(move || {
+            let mut rng = ChaCha20Rng::seed_from_u64(seed);
+            let mut sim = determinize_opponents(state, PlayerId(player), &mut rng);
+            shuffle_unknown_library(&mut sim, PlayerId(player), &mut rng);
+            sim.rng_seed = rng.random();
+            sim.rng_word_pos = 0;
+            sim.rehydrate_rng();
+            sim
+        })?;
+        let mut copy = self.copy();
+        copy.state = sampled;
+        copy.cached_actions = None;
+        copy.ai_rng = StdRng::seed_from_u64(seed ^ 0x5eed);
         Ok(copy)
     }
 

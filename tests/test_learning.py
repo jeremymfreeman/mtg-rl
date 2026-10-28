@@ -49,6 +49,31 @@ def test_determinize_resamples_only_opponent(midgame):
     assert seen_different
 
 
+def test_search_world_hides_own_library_order(midgame):
+    real = json.loads(midgame.state_json())
+    orders = set()
+    for seed in range(5):
+        world = json.loads(midgame.search_world(0, seed).state_json())
+        assert world["players"][0]["hand"] == real["players"][0]["hand"]
+        assert sorted(world["players"][0]["library"]) == sorted(real["players"][0]["library"])
+        orders.add(tuple(world["players"][0]["library"]))
+    assert len(orders) > 1  # a different draw order in each sampled world
+
+
+def test_search_policy_picks_a_legal_move(midgame):
+    from mtgrl.search import SearchConfig, search_policy
+
+    game = midgame.copy()
+    while game.num_legal_actions() < 3 and not game.is_terminal():  # 2+ moves left once one is banned
+        game.run_ai([game.acting_player()], "VeryEasy", max_actions=1)
+    seat = game.acting_player()
+    policy = search_policy(Scry(ModelConfig(card_features="hash")).eval(), SearchConfig(min_sims=16, max_sims=16),
+                           random.Random(0))
+    idx, step = policy(game, seat, {0})
+    assert idx != 0 and 0 < idx < game.num_legal_actions()
+    assert 0 < step.search["sims"] <= 16 and 0.0 <= step.value <= 1.0
+
+
 @pytest.mark.parametrize("card_features", ["hash", "vectors"])
 def test_model_forward_backward(midgame, card_features):
     if card_features == "vectors" and card_table() is None:

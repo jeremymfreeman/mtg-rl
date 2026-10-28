@@ -137,7 +137,8 @@ def _start_memory_guard(limit_gb: float) -> None:
             time.sleep(2)
             for child in me.children(recursive=True):
                 try:
-                    used = child.memory_info().private
+                    info = child.memory_info()
+                    used = getattr(info, "private", info.rss)  # private: Windows commit; rss elsewhere
                     if used > limit:
                         child.kill()
                         print(f"killed worker {child.pid} at {used / 2**30:.1f} GB (limit {limit_gb} GB)",
@@ -177,7 +178,8 @@ def run_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900) ->
 
 
 def vs_engine(task: dict):
-    """task: agent ("net" | "random" | "mc"), checkpoint, seed, seat, opponent, sample, keep_steps, mc options."""
+    """task: agent ("net" | "search" | "random" | "mc"), checkpoint, seed, seat, opponent, sample, keep_steps,
+    mc options, search options (SearchConfig fields)."""
     from mtgrl.play import flat_mc_policy, net_policy, play_vs_engine, random_policy
 
     start = time.time()
@@ -185,6 +187,10 @@ def vs_engine(task: dict):
     kind = task.get("agent", "net")
     if kind == "net":
         policy = net_policy(_model(task["checkpoint"]), sample=task.get("sample", True), rng=rng)
+    elif kind == "search":
+        from mtgrl.search import SearchConfig, search_policy
+
+        policy = search_policy(_model(task["checkpoint"]), SearchConfig(**task.get("search", {})), rng)
     elif kind == "mc":
         policy = flat_mc_policy(task.get("worlds", 4), task.get("playout_actions", 150), rng)
     else:

@@ -47,6 +47,7 @@ class Step:
     logp: float
     value: float  # P(win) predicted at this decision
     turn: int
+    search: dict | None = None  # search statistics, for agents that search (mtgrl/search.py)
 
 
 @dataclass
