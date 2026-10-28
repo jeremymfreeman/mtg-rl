@@ -1,0 +1,1 @@
+curriculum focus: [('Starter: Green Stompy', 'Easy'), ('Pauper: Madness Burn', 'Hard')]

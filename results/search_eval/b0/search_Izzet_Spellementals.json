@@ -1,0 +1,165 @@
+{
+  "agent": "search",
+  "checkpoint": "runs/multi5/rl_vectors/iter_0522.pt",
+  "seed": 70000000,
+  "results": [
+    {
+      "opponent": "Easy",
+      "deck": "Izzet Spellementals",
+      "games": 100,
+      "failed": 0,
+      "win_rate": 0.71,
+      "ci_low": 0.6146092505999207,
+      "ci_high": 0.7898529302601586,
+      "aborted": 0,
+      "avg_turns": 15.86,
+      "seconds": 6176,
+      "search": {
+        "decisions": 7472,
+        "sims_mean": 107.00200749464668,
+        "decision_seconds_mean": 10.548403372591006,
+        "turn_seconds_mean": 78.11728444003964,
+        "turn_seconds_max": 187.05,
+        "changed_net_choice": 0.058217344753747326
+      },
+      "calibration": {
+        "n": 7472,
+        "brier": 0.19405528925682203,
+        "log_loss": 0.5478975719619383,
+        "ece": 0.1277684957407157,
+        "base_rate_brier": 0.19725748432979204,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 167,
+            "predicted": 0.031,
+            "actual": 0.0
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 63,
+            "predicted": 0.153,
+            "actual": 0.111
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 351,
+            "predicted": 0.262,
+            "actual": 0.627
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 1087,
+            "predicted": 0.358,
+            "actual": 0.662
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 1133,
+            "predicted": 0.449,
+            "actual": 0.665
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 901,
+            "predicted": 0.549,
+            "actual": 0.661
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 616,
+            "predicted": 0.646,
+            "actual": 0.68
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 591,
+            "predicted": 0.753,
+            "actual": 0.66
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 637,
+            "predicted": 0.852,
+            "actual": 0.752
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 1926,
+            "predicted": 0.969,
+            "actual": 0.97
+          }
+        ]
+      },
+      "calibration_per_turn": {
+        "n": 1009,
+        "brier": 0.20594008804777156,
+        "log_loss": 0.5783845603734296,
+        "ece": 0.13886886876923143,
+        "base_rate_brier": 0.20522728545174695,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 24,
+            "predicted": 0.034,
+            "actual": 0.0
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 8,
+            "predicted": 0.152,
+            "actual": 0.0
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 57,
+            "predicted": 0.264,
+            "actual": 0.561
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 194,
+            "predicted": 0.36,
+            "actual": 0.649
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 169,
+            "predicted": 0.447,
+            "actual": 0.686
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 116,
+            "predicted": 0.55,
+            "actual": 0.672
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 83,
+            "predicted": 0.647,
+            "actual": 0.651
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 72,
+            "predicted": 0.75,
+            "actual": 0.681
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 78,
+            "predicted": 0.852,
+            "actual": 0.833
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 208,
+            "predicted": 0.968,
+            "actual": 0.952
+          }
+        ]
+      }
+    }
+  ]
+}

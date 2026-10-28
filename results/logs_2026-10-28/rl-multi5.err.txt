@@ -1,0 +1,413 @@
+
+thread '<unnamed>' (1341432) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (433137) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 153821, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Madness Burn', 'Pauper: Madness Burn']}
+killed worker 490472 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 154286, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (106334) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (324807) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1879996) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (917177) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 490480 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000006, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 1050146 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000021, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 490476 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000057, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 1963987 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000085, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 490473 at 3.2 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000055, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Izzet Spellementals', 'Izzet Spellementals']}
+killed worker 490477 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 157691, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Grixis Affinity', 'Pauper: Grixis Affinity']}
+killed worker 490479 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000004, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 508221 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163101, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 2195518 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163143, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 1945647 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163157, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 2396786 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163155, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 291629 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163185, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 2177878 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163235, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 331393 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163411, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 490483 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163575, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 369574 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163607, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 278113 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 163663, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 2399828 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 165266, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Grixis Affinity', 'Pauper: Grixis Affinity']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 165716, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+killed worker 301380 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000072, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 3377495 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000055, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Izzet Spellementals', 'Izzet Spellementals']}
+
+thread '<unnamed>' (3101046) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 2632172 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 168416, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (181547) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 3395056 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000027, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+killed worker 303000 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 170425, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 3012895 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 171757, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (4081120) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+killed worker 3062461 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 174698, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 3612683 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 174902, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+killed worker 3199003 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 174903, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 176235, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+killed worker 646336 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 176488, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Grixis Affinity', 'Pauper: Grixis Affinity']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 177580, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+
+thread '<unnamed>' (1568218) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 1653907 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 178281, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 179164, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+killed worker 775362 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000062, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control']}
+
+thread '<unnamed>' (3000916) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 2652636 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 180982, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Grixis Affinity', 'Pauper: Grixis Affinity']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 181863, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+
+thread '<unnamed>' (2930489) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3080585) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3173765) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3196372) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1957794) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2015899) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3015131) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3052867) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (3275088) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (37992) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1140535) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1273144) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1278572) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2487901) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2510052) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2524268) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 183210, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pioneer: Jeskai Lessons', 'Pioneer: Jeskai Lessons']}
+
+thread '<unnamed>' (2570693) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3824568) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (972385) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 1800): {'agent': 'net', 'seed': 50000023, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Mono-Green Landfall', 'Mono-Green Landfall']}
+killed worker 127265 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 183864, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (2414478) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2664841) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2684556) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2690363) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2692400) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2937712) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (4029705) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (4096902) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (4133225) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (4187037) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 184567, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 184536, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pioneer: Jeskai Lessons', 'Pioneer: Jeskai Lessons']}
+
+thread '<unnamed>' (1246658) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1342434) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1437126) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+killed worker 787399 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 185000, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (2782443) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2941875) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (56255) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (93225) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (148958) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 185440, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 185452, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+
+thread '<unnamed>' (3812215) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3971665) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (4003073) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1163266) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1318447) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1428299) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1490939) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1502433) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1518097) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2641267) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2700957) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3057045) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (250362) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2358437) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2391974) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2406123) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2417896) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+killed worker 2381537 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 187009, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (3224247) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+killed worker 2535393 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 187248, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (239531) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (521986) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+killed worker 2182452 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 187478, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (1608669) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3435849) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 187708, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Legacy: Doomsday', 'Legacy: Doomsday']}
+
+thread '<unnamed>' (640966) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (696284) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (2059916) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (2199350) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+game failed (TimeoutError: [Errno Task timeout] 1800): {'agent': 'net', 'seed': 50000002, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Mono-Green Landfall', 'Mono-Green Landfall']}
+
+thread '<unnamed>' (2533002) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3534459) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3710839) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3780408) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (532333) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (851856) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3302408) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (636120) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (745921) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1712929) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1786706) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1796433) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1916830) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3115376) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3153315) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (3158385) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (156070) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1225136) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread '<unnamed>' (1241103) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1276723) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1435474) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+
+thread '<unnamed>' (1476051) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 191019, 'seat': 1, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pioneer: Jeskai Lessons', 'Pioneer: Jeskai Lessons']}
+
+thread '<unnamed>' (3209715) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+game failed (TimeoutError: [Errno Task timeout] 600): {'agent': 'net', 'seed': 193980, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Madness Burn', 'Pauper: Madness Burn']}
+killed worker 3375162 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 195076, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness']}
+
+thread '<unnamed>' (3130057) panicked at /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine/src/game/stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }

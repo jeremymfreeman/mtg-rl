@@ -1,0 +1,165 @@
+{
+  "agent": "search",
+  "checkpoint": "runs/multi5/rl_vectors/iter_0522.pt",
+  "seed": 70001000,
+  "results": [
+    {
+      "opponent": "Easy",
+      "deck": "Mono-Green Landfall",
+      "games": 100,
+      "failed": 0,
+      "win_rate": 0.57,
+      "ci_low": 0.4721521169586435,
+      "ci_high": 0.6626686099947162,
+      "aborted": 0,
+      "avg_turns": 12.74,
+      "seconds": 6079,
+      "search": {
+        "decisions": 8290,
+        "sims_mean": 89.58866103739444,
+        "decision_seconds_mean": 8.614144752714113,
+        "turn_seconds_mean": 75.40970432946146,
+        "turn_seconds_max": 208.47,
+        "changed_net_choice": 0.07659831121833534
+      },
+      "calibration": {
+        "n": 8290,
+        "brier": 0.1379606986693786,
+        "log_loss": 0.43798525836713326,
+        "ece": 0.10313494953247875,
+        "base_rate_brier": 0.22664154205002324,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 1563,
+            "predicted": 0.03,
+            "actual": 0.1
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 483,
+            "predicted": 0.148,
+            "actual": 0.222
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 509,
+            "predicted": 0.251,
+            "actual": 0.483
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 516,
+            "predicted": 0.349,
+            "actual": 0.614
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 485,
+            "predicted": 0.448,
+            "actual": 0.709
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 400,
+            "predicted": 0.55,
+            "actual": 0.767
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 397,
+            "predicted": 0.653,
+            "actual": 0.831
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 533,
+            "predicted": 0.751,
+            "actual": 0.844
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 745,
+            "predicted": 0.853,
+            "actual": 0.895
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 2659,
+            "predicted": 0.969,
+            "actual": 0.935
+          }
+        ]
+      },
+      "calibration_per_turn": {
+        "n": 947,
+        "brier": 0.19729241816339177,
+        "log_loss": 0.5889544191772648,
+        "ece": 0.16550973106776692,
+        "base_rate_brier": 0.24692660310054876,
+        "reliability": [
+          {
+            "bin": "0.0-0.1",
+            "n": 191,
+            "predicted": 0.036,
+            "actual": 0.115
+          },
+          {
+            "bin": "0.1-0.2",
+            "n": 97,
+            "predicted": 0.148,
+            "actual": 0.289
+          },
+          {
+            "bin": "0.2-0.3",
+            "n": 133,
+            "predicted": 0.252,
+            "actual": 0.481
+          },
+          {
+            "bin": "0.3-0.4",
+            "n": 123,
+            "predicted": 0.347,
+            "actual": 0.593
+          },
+          {
+            "bin": "0.4-0.5",
+            "n": 89,
+            "predicted": 0.441,
+            "actual": 0.753
+          },
+          {
+            "bin": "0.5-0.6",
+            "n": 45,
+            "predicted": 0.552,
+            "actual": 0.867
+          },
+          {
+            "bin": "0.6-0.7",
+            "n": 45,
+            "predicted": 0.652,
+            "actual": 0.8
+          },
+          {
+            "bin": "0.7-0.8",
+            "n": 44,
+            "predicted": 0.75,
+            "actual": 0.841
+          },
+          {
+            "bin": "0.8-0.9",
+            "n": 50,
+            "predicted": 0.852,
+            "actual": 0.92
+          },
+          {
+            "bin": "0.9-1.0",
+            "n": 130,
+            "predicted": 0.963,
+            "actual": 0.877
+          }
+        ]
+      }
+    }
+  ]
+}

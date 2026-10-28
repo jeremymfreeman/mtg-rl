@@ -1,0 +1,504 @@
+=== Card Data Generation ===
+Downloading MTGJSON AtomicCards...
+Downloaded MTGJSON data.
+Downloading MTGJSON Meta...
+Downloading MTGJSON CardTypes...
+Downloading MTGJSON SetList...
+Ensuring MTGJSON token set files...
+Token sets: downloaded 341, skipped 0, failed 0
+Downloading MTGJSON AllDeckFiles...
+Generating card data from MTGJSON via Oracle text parser...
+info: syncing channel updates for nightly-2026-04-19-x86_64-unknown-linux-gnu
+info: latest update on 2026-04-19 for version 1.97.0-nightly (0febdbab2 2026-04-18)
+info: downloading 8 components
+warn: the missing active toolchain `nightly-2026-04-19-x86_64-unknown-linux-gnu` has been auto-installed
+warn: this might cause rustup commands to take longer time to finish than expected
+info: you may opt out with `RUSTUP_AUTO_INSTALL=0` or `rustup set auto-install disable`
+    Updating crates.io index
+ Downloading crates ...
+  Downloaded http-body v1.0.1
+  Downloaded alloc-stdlib v0.2.4
+  Downloaded adler2 v2.0.1
+  Downloaded anstyle-parse v1.0.0
+  Downloaded alloc-no-stdlib v2.0.4
+  Downloaded compression-core v0.4.32
+  Downloaded ahash v0.8.12
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded mimalloc v0.1.52
+  Downloaded clap_lex v1.1.0
+  Downloaded atomic-waker v1.1.2
+  Downloaded hyper-tls v0.6.0
+  Downloaded httpdate v1.0.3
+  Downloaded form_urlencoded v1.2.2
+  Downloaded anstyle-query v1.1.5
+  Downloaded ego-tree v0.10.0
+  Downloaded displaydoc v0.2.5
+  Downloaded deranged v0.5.8
+  Downloaded cpufeatures v0.3.0
+  Downloaded anstyle v1.0.14
+  Downloaded byteorder v1.5.0
+  Downloaded siphasher v1.0.3
+  Downloaded anyhow v1.0.102
+  Downloaded icu_properties v2.2.0
+  Downloaded icu_locale_core v2.2.0
+  Downloaded cssparser v0.34.0
+  Downloaded anstream v1.0.0
+  Downloaded fallible-streaming-iterator v0.1.9
+  Downloaded base64 v0.22.1
+  Downloaded crc32fast v1.5.0
+  Downloaded clap_derive v4.6.1
+  Downloaded aho-corasick v1.1.4
+  Downloaded errno v0.3.14
+  Downloaded async-compression v0.4.42
+  Downloaded percent-encoding v2.3.2
+  Downloaded manabrew-protocol v5.2.0
+  Downloaded ipnet v2.12.0
+  Downloaded futures-core v0.3.32
+  Downloaded dtoa-short v0.3.5
+  Downloaded foreign-types-shared v0.1.1
+  Downloaded bytes v1.11.1
+  Downloaded fxhash v0.2.1
+  Downloaded futures-sink v0.3.32
+  Downloaded futf v0.1.5
+  Downloaded fixedbitset v0.4.2
+  Downloaded colorchoice v1.0.5
+  Downloaded heck v0.5.0
+  Downloaded futures-macro v0.3.32
+  Downloaded equivalent v1.0.2
+  Downloaded digest v0.10.7
+  Downloaded strum_macros v0.28.0
+  Downloaded hyper-rustls v0.27.9
+  Downloaded getopts v0.2.24
+  Downloaded futures-io v0.3.32
+  Downloaded cssparser-macros v0.6.1
+  Downloaded crypto-common v0.1.7
+  Downloaded cfg-if v1.0.4
+  Downloaded num-conv v0.2.1
+  Downloaded block-buffer v0.10.4
+  Downloaded generic-array v0.14.7
+  Downloaded matchers v0.2.0
+  Downloaded data-encoding v2.11.0
+  Downloaded cpufeatures v0.2.17
+  Downloaded cfg_aliases v0.2.2
+  Downloaded rustc-hash v2.1.2
+  Downloaded foreign-types v0.3.2
+  Downloaded futures-task v0.3.32
+  Downloaded fnv v1.0.7
+  Downloaded sync_wrapper v1.0.2
+  Downloaded axum-core v0.5.6
+  Downloaded string_cache_codegen v0.5.4
+  Downloaded fastrand v2.4.1
+  Downloaded dtoa v1.0.11
+  Downloaded symlink v0.1.0
+  Downloaded subtle v2.6.1
+  Downloaded serde_spanned v0.6.9
+  Downloaded strum v0.27.2
+  Downloaded strsim v0.11.1
+  Downloaded hyper-util v0.1.20
+  Downloaded hashlink v0.9.1
+  Downloaded futures-channel v0.3.32
+  Downloaded slab v0.4.12
+  Downloaded crossbeam-utils v0.8.21
+  Downloaded bitmaps v2.1.0
+  Downloaded serde_ignored v0.1.14
+  Downloaded rand_pcg v0.10.2
+  Downloaded time-core v0.1.8
+  Downloaded thiserror v2.0.18
+  Downloaded termcolor v1.4.1
+  Downloaded icu_provider v2.2.0
+  Downloaded is_terminal_polyfill v1.70.2
+  Downloaded http-body-util v0.1.3
+  Downloaded strum_macros v0.27.2
+  Downloaded bitflags v2.11.1
+  Downloaded getrandom v0.3.4
+  Downloaded find-msvc-tools v0.1.9
+  Downloaded fallible-iterator v0.3.0
+  Downloaded compression-codecs v0.4.38
+  Downloaded sized-chunks v0.6.5
+  Downloaded getrandom v0.2.17
+  Downloaded tinyvec_macros v0.1.1
+  Downloaded thread_local v1.1.9
+  Downloaded thiserror-impl v2.0.18
+  Downloaded tendril v0.4.3
+  Downloaded synstructure v0.13.2
+  Downloaded smallvec v1.15.1
+  Downloaded simd-adler32 v0.3.10
+  Downloaded icu_normalizer_data v2.2.0
+  Downloaded tokio-tungstenite v0.29.0
+  Downloaded tinystr v0.8.3
+  Downloaded derive_more v0.99.20
+  Downloaded similar v2.7.0
+  Downloaded crossbeam-channel v0.5.15
+  Downloaded getrandom v0.4.2
+  Downloaded html5ever v0.29.1
+  Downloaded bumpalo v3.20.2
+  Downloaded socket2 v0.6.3
+  Downloaded clap v4.6.1
+  Downloaded mac v0.1.1
+  Downloaded log v0.4.29
+  Downloaded httparse v1.10.1
+  Downloaded chacha20 v0.10.0
+  Downloaded match_token v0.1.0
+  Downloaded idna_adapter v1.2.2
+  Downloaded icu_normalizer v2.2.0
+  Downloaded icu_collections v2.2.0
+  Downloaded tokio-macros v2.7.0
+  Downloaded tempfile v3.27.0
+  Downloaded cc v1.2.62
+  Downloaded flate2 v1.1.9
+  Downloaded tokio-native-tls v0.3.1
+  Downloaded time-macros v0.2.27
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded openssl-probe v0.2.1
+  Downloaded itoa v1.0.18
+  Downloaded http v1.4.0
+  Downloaded phf_codegen v0.11.3
+  Downloaded precomputed-hash v0.1.1
+  Downloaded tower-service v0.3.3
+  Downloaded tower-layer v0.3.3
+  Downloaded ts-rs-macros v10.1.0
+  Downloaded wasm-bindgen-macro v0.2.121
+  Downloaded utf-8 v0.7.6
+  Downloaded untrusted v0.9.0
+  Downloaded tracing-log v0.2.0
+  Downloaded try-lock v0.2.5
+  Downloaded utf8parse v0.2.2
+  Downloaded tracing-serde v0.2.0
+  Downloaded tracing-appender v0.2.5
+  Downloaded h2 v0.4.14
+  Downloaded toml_write v0.1.2
+  Downloaded tokio-rustls v0.26.4
+  Downloaded wasm-bindgen-shared v0.2.121
+  Downloaded want v0.3.1
+  Downloaded tower v0.5.3
+  Downloaded time v0.3.47
+  Downloaded mime v0.3.17
+  Downloaded lazy_static v1.5.0
+  Downloaded icu_properties_data v2.2.0
+  Downloaded hyper v1.9.0
+  Downloaded hashbrown v0.17.1
+  Downloaded hashbrown v0.14.5
+  Downloaded futures-util v0.3.32
+  Downloaded clap_builder v4.6.0
+  Downloaded brotli-decompressor v5.0.3
+  Downloaded lru-slab v0.1.2
+  Downloaded axum v0.8.9
+  Downloaded tinyvec v1.11.0
+  Downloaded phf_shared v0.11.3
+  Downloaded openssl-macros v0.1.1
+  Downloaded scopeguard v1.2.0
+  Downloaded phf_generator v0.11.3
+  Downloaded yoke-derive v0.8.2
+  Downloaded walkdir v2.5.0
+  Downloaded unicode-ident v1.0.24
+  Downloaded yoke v0.8.2
+  Downloaded zerofrom-derive v0.1.7
+  Downloaded tungstenite v0.29.0
+  Downloaded ts-rs v10.1.0
+  Downloaded tracing-core v0.1.36
+  Downloaded tracing-attributes v0.1.31
+  Downloaded tower-http v0.6.10
+  Downloaded tokio-util v0.7.18
+  Downloaded syn v2.0.117
+  Downloaded web-time v1.1.0
+  Downloaded zerovec-derive v0.11.3
+  Downloaded zeroize v1.8.2
+  Downloaded wasm-bindgen v0.2.121
+  Downloaded url v2.5.8
+  Downloaded typenum v1.20.0
+  Downloaded zerofrom v0.1.7
+  Downloaded sha1 v0.10.6
+  Downloaded powerfmt v0.2.0
+  Downloaded version_check v0.9.5
+  Downloaded minisign-verify v0.2.5
+  Downloaded lock_api v0.4.14
+  Downloaded utf8_iter v1.0.4
+  Downloaded toml_datetime v0.6.11
+  Downloaded servo_arc v0.4.3
+  Downloaded scraper v0.22.0
+  Downloaded rand_core v0.6.4
+  Downloaded zmij v1.0.21
+  Downloaded ppv-lite86 v0.2.21
+  Downloaded phf_macros v0.11.3
+  Downloaded miniz_oxide v0.8.9
+  Downloaded rand_chacha v0.9.0
+  Downloaded nu-ansi-term v0.50.3
+  Downloaded wasm-bindgen-macro-support v0.2.121
+  Downloaded zerotrie v0.2.4
+  Downloaded serde_path_to_error v0.1.20
+  Downloaded rand_xoshiro v0.6.0
+  Downloaded pkg-config v0.3.33
+  Downloaded potential_utf v0.1.5
+  Downloaded native-tls v0.2.18
+  Downloaded serde_urlencoded v0.7.1
+  Downloaded phf v0.11.3
+  Downloaded signal-hook-registry v1.4.8
+  Downloaded shlex v1.3.0
+  Downloaded sha2 v0.10.9
+  Downloaded same-file v1.0.6
+  Downloaded rustversion v1.0.22
+  Downloaded rand_core v0.10.1
+  Downloaded rand_core v0.9.5
+  Downloaded string_cache v0.8.9
+  Downloaded pin-project-lite v0.2.17
+  Downloaded zerovec v0.11.6
+  Downloaded winnow v0.7.15
+  Downloaded quinn-udp v0.5.15
+  Downloaded markup5ever v0.14.1
+  Downloaded webpki-roots v1.0.9
+  Downloaded tracing-subscriber v0.3.23
+  Downloaded vcpkg v0.2.15
+  Downloaded rustls-pki-types v1.14.1
+  Downloaded litemap v0.8.2
+  Downloaded console_error_panic_hook v0.1.7
+  Downloaded writeable v0.6.3
+  Downloaded parking_lot_core v0.9.12
+  Downloaded matchit v0.8.4
+  Downloaded tracing v0.1.44
+  Downloaded zerocopy v0.8.48
+  Downloaded once_cell v1.21.4
+  Downloaded brotli v8.0.4
+  Downloaded tokio v1.52.3
+  Downloaded encoding_rs v0.8.35
+  Downloaded quote v1.0.45
+  Downloaded serde-wasm-bindgen v0.6.5
+  Downloaded sharded-slab v0.1.7
+  Downloaded ryu v1.0.23
+  Downloaded toml v0.8.23
+  Downloaded proc-macro2 v1.0.106
+  Downloaded parking_lot v0.12.5
+  Downloaded serde_core v1.0.228
+  Downloaded serde_derive v1.0.228
+  Downloaded openssl-sys v0.9.116
+  Downloaded js-sys v0.3.98
+  Downloaded selectors v0.26.0
+  Downloaded rustls-webpki v0.103.13
+  Downloaded memchr v2.8.0
+  Downloaded serde v1.0.228
+  Downloaded toml_edit v0.22.27
+  Downloaded rand v0.9.4
+  Downloaded rand v0.8.6
+  Downloaded quinn v0.11.11
+  Downloaded indexmap v2.14.0
+  Downloaded im v15.1.0
+  Downloaded rand v0.10.1
+  Downloaded mio v1.2.0
+  Downloaded nom v8.0.0
+  Downloaded serde_json v1.0.149
+  Downloaded idna v1.1.0
+  Downloaded reqwest v0.12.28
+  Downloaded rusqlite v0.32.1
+  Downloaded regex v1.12.3
+  Downloaded quinn-proto v0.11.16
+  Downloaded unicode-width v0.2.2
+  Downloaded openssl v0.10.80
+  Downloaded rustls v0.23.40
+  Downloaded regex-syntax v0.8.10
+  Downloaded rustix v1.1.4
+  Downloaded libmimalloc-sys v0.1.49
+  Downloaded regex-automata v0.4.14
+  Downloaded petgraph v0.6.5
+  Downloaded libc v0.2.186
+  Downloaded ring v0.17.14
+  Downloaded linux-raw-sys v0.12.1
+  Downloaded libsqlite3-sys v0.30.1
+   Compiling proc-macro2 v1.0.106
+   Compiling quote v1.0.45
+   Compiling unicode-ident v1.0.24
+   Compiling serde_core v1.0.228
+   Compiling version_check v0.9.5
+   Compiling serde v1.0.228
+   Compiling zmij v1.0.21
+   Compiling typenum v1.20.0
+   Compiling cfg-if v1.0.4
+   Compiling libc v0.2.186
+   Compiling memchr v2.8.0
+   Compiling hashbrown v0.17.1
+   Compiling zerocopy v0.8.48
+   Compiling getrandom v0.3.4
+   Compiling once_cell v1.21.4
+   Compiling equivalent v1.0.2
+   Compiling winnow v0.7.15
+   Compiling serde_json v1.0.149
+   Compiling toml_write v0.1.2
+   Compiling itoa v1.0.18
+   Compiling regex-syntax v0.8.10
+   Compiling log v0.4.29
+   Compiling tracing-core v0.1.36
+   Compiling rand_core v0.6.4
+   Compiling lazy_static v1.5.0
+   Compiling heck v0.5.0
+   Compiling generic-array v0.14.7
+   Compiling im v15.1.0
+   Compiling thiserror v2.0.18
+   Compiling pin-project-lite v0.2.17
+   Compiling rand_xoshiro v0.6.0
+   Compiling sharded-slab v0.1.7
+   Compiling thread_local v1.1.9
+   Compiling cpufeatures v0.2.17
+   Compiling fixedbitset v0.4.2
+   Compiling nu-ansi-term v0.50.3
+   Compiling web-time v1.1.0
+   Compiling aho-corasick v1.1.4
+   Compiling nom v8.0.0
+   Compiling rustc-hash v2.1.2
+   Compiling indexmap v2.14.0
+   Compiling tracing-log v0.2.0
+   Compiling syn v2.0.117
+   Compiling bitmaps v2.1.0
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling sized-chunks v0.6.5
+   Compiling rand_core v0.9.5
+   Compiling sha2 v0.10.9
+   Compiling regex-automata v0.4.14
+   Compiling serde_ignored v0.1.14
+   Compiling serde_spanned v0.6.9
+   Compiling toml_datetime v0.6.11
+   Compiling toml_edit v0.22.27
+   Compiling petgraph v0.6.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.4
+   Compiling serde_derive v1.0.228
+   Compiling tracing-attributes v0.1.31
+   Compiling thiserror-impl v2.0.18
+   Compiling strum_macros v0.27.2
+   Compiling matchers v0.2.0
+   Compiling toml v0.8.23
+   Compiling tracing v0.1.44
+   Compiling phase-engine v0.98.0 (/home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine)
+   Compiling strum v0.27.2
+   Compiling smallvec v1.15.1
+   Compiling tracing-serde v0.2.0
+   Compiling tracing-subscriber v0.3.23
+    Finished `tool` profile [optimized + debuginfo] target(s) in 3m 18s
+Generating token preset catalog from MTGJSON set files...
+2930 generated presets; 0 overlay rows applied (0 shadowed), 0 superseded
+Generated 2930 token presets at crates/engine/data/known-tokens.toml.tmp.6cxhaW
+Token catalog changed: 2917 -> 2930 presets; rebuilding generators to embed it...
+   Compiling phase-engine v0.98.0 (/home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine)
+    Finished `tool` profile [optimized + debuginfo] target(s) in 1m 05s
+Wrote 425 creature subtypes to crates/engine/data/oracle-subtypes.json
+[2m2026-10-26T22:37:36.744370Z[0m [32m INFO[0m [2moracle_gen[0m[2m:[0m Scanned 341 set files, 28510 cards with rarity data
+Localized sidecars written: 6 locales (de:30357 es:29550 fr:30348 it:29738 ja:30258 pt:24748)
+Card names written: 36008 names
+Total cards: 35254
+Faces indexed: 36062
+Cards with unimplemented effects: 2848
+Fully implemented: 32406/35254 (91.9%)
+Validating card-data against current engine schema...
+OK: 36062 cards parsed from client/public/card-data.json.tmp
+Promoted client/public/card-data.json and client/public/card-names.json
+Wrote content-addressed client/public/card-data-7006ebcc20c668d5.json
+Generating card coverage data...
+Wrote parser warning patterns to client/public/parser-warning-patterns.json.tmp
+Coverage: 32216/36062 cards supported (89.3%)
+  brawl legal: 15718/16752 fully supported (93.8%)
+  commander legal: 30631/32950 fully supported (93.0%)
+  duel legal: 30507/32754 fully supported (93.1%)
+  historic legal: 15671/16704 fully supported (93.8%)
+  legacy legal: 30542/32793 fully supported (93.1%)
+  modern legal: 22337/23472 fully supported (95.2%)
+  oathbreaker legal: 30575/32823 fully supported (93.2%)
+  pauper legal: 10740/11017 fully supported (97.5%)
+  paupercommander legal: 10799/11134 fully supported (97.0%)
+  pioneer legal: 15043/15747 fully supported (95.5%)
+  premodern legal: 4940/5383 fully supported (91.8%)
+  standard legal: 5298/5429 fully supported (97.6%)
+  standardbrawl legal: 5313/5444 fully supported (97.6%)
+  timeless legal: 15750/16785 fully supported (93.8%)
+  vintage legal: 30558/32811 fully supported (93.1%)
+
+Parse warnings: 889 warnings across 3 categories
+  ignored-remainder — 2 warnings (2 cards)
+  swallowed-clause — 830 warnings (748 cards)
+  target-fallback — 57 warnings (51 cards)
+Promoted client/public/coverage-data.json, client/public/coverage-summary.json, and client/public/parser-warning-patterns.json
+Generated client/public/card-data-meta.json
+Projected 878 sets to client/public/set-list.json.tmp (126532 bytes)
+Promoted client/public/set-list.json
+Wrote 1383 decks to client/public/decks.json.tmp (3771697 bytes; 723 fully playable, 660 partially playable, 1748 dropped as non-decks (<40 cards), 0 read errors)
+Promoted client/public/decks.json
+Generated client/public/card-data.json (96M, ~36008 cards)
+Generated client/public/card-names.json (676K)
+   Compiling proc-macro2 v1.0.106
+   Compiling unicode-ident v1.0.24
+   Compiling quote v1.0.45
+   Compiling serde_core v1.0.228
+   Compiling version_check v0.9.5
+   Compiling serde v1.0.228
+   Compiling zmij v1.0.21
+   Compiling typenum v1.20.0
+   Compiling cfg-if v1.0.4
+   Compiling memchr v2.8.0
+   Compiling libc v0.2.186
+   Compiling hashbrown v0.17.1
+   Compiling equivalent v1.0.2
+   Compiling once_cell v1.21.4
+   Compiling zerocopy v0.8.48
+   Compiling getrandom v0.3.4
+   Compiling find-msvc-tools v0.1.9
+   Compiling serde_json v1.0.149
+   Compiling shlex v1.3.0
+   Compiling winnow v0.7.15
+   Compiling toml_write v0.1.2
+   Compiling log v0.4.29
+   Compiling cc v1.2.62
+   Compiling tracing-core v0.1.36
+   Compiling itoa v1.0.18
+   Compiling heck v0.5.0
+   Compiling regex-syntax v0.8.10
+   Compiling thiserror v2.0.18
+   Compiling pin-project-lite v0.2.17
+   Compiling rand_core v0.6.4
+   Compiling generic-array v0.14.7
+   Compiling im v15.1.0
+   Compiling rand_xoshiro v0.6.0
+   Compiling cpufeatures v0.2.17
+   Compiling lazy_static v1.5.0
+   Compiling fixedbitset v0.4.2
+   Compiling sharded-slab v0.1.7
+   Compiling thread_local v1.1.9
+   Compiling nu-ansi-term v0.50.3
+   Compiling web-time v1.1.0
+   Compiling rustc-hash v2.1.2
+   Compiling aho-corasick v1.1.4
+   Compiling nom v8.0.0
+   Compiling indexmap v2.14.0
+   Compiling tracing-log v0.2.0
+   Compiling bitmaps v2.1.0
+   Compiling syn v2.0.117
+   Compiling libmimalloc-sys v0.1.49
+   Compiling rand_core v0.9.5
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling sized-chunks v0.6.5
+   Compiling digest v0.10.7
+   Compiling sha2 v0.10.9
+   Compiling regex-automata v0.4.14
+   Compiling serde_ignored v0.1.14
+   Compiling toml_datetime v0.6.11
+   Compiling serde_spanned v0.6.9
+   Compiling toml_edit v0.22.27
+   Compiling petgraph v0.6.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling rand_chacha v0.9.0
+   Compiling rand v0.9.4
+   Compiling serde_derive v1.0.228
+   Compiling tracing-attributes v0.1.31
+   Compiling strum_macros v0.27.2
+   Compiling thiserror-impl v2.0.18
+   Compiling toml v0.8.23
+   Compiling phase-engine v0.98.0 (/home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/engine)
+   Compiling tracing v0.1.44
+   Compiling matchers v0.2.0
+   Compiling strum v0.27.2
+   Compiling mimalloc v0.1.52
+   Compiling smallvec v1.15.1
+   Compiling tracing-serde v0.2.0
+   Compiling tracing-subscriber v0.3.23
+   Compiling phase-ai v0.98.0 (/home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/crates/phase-ai)
+    Finished `server-release` profile [optimized] target(s) in 2m 55s
+Built: /home/cbu-5090-left/jeremyf/mtg-rl/engine/phase/target/ai/server-release/ai-duel

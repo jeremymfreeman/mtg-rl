@@ -1,0 +1,16 @@
+Exception in thread worker-memory-guard:
+Traceback (most recent call last):
+  File "/home/cbu-5090-left/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "/home/cbu-5090-left/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "/home/cbu-5090-left/jeremyf/mtg-rl/mtgrl/workers.py", line 140, in watch
+    used = child.memory_info().private
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'pmem' object has no attribute 'private'
+{"opponent": "Easy", "deck": "Izzet Spellementals", "games": 100, "failed": 0, "win_rate": 0.58, "ci_low": 0.4820630799889527, "ci_high": 0.672017750814887, "aborted": 0, "avg_turns": 16.32, "seconds": 23, "calibration_per_turn": {"n": 1066, "brier": 0.20568178052331534, "log_loss": 0.5818819704324241, "ece": 0.09904743936375889, "base_rate_brier": 0.2439376392609358, "reliability": [{"bin": "0.0-0.1", "n": 54, "predicted": 0.041, "actual": 0.0}, {"bin": "0.1-0.2", "n": 42, "predicted": 0.145, "actual": 0.119}, {"bin": "0.2-0.3", "n": 88, "predicted": 0.261, "actual": 0.477}, {"bin": "0.3-0.4", "n": 207, "predicted": 0.352, "actual": 0.541}, {"bin": "0.4-0.5", "n": 188, "predicted": 0.44, "actual": 0.527}, {"bin": "0.5-0.6", "n": 102, "predicted": 0.549, "actual": 0.49}, {"bin": "0.6-0.7", "n": 77, "predicted": 0.643, "actual": 0.675}, {"bin": "0.7-0.8", "n": 67, "predicted": 0.745, "actual": 0.627}, {"bin": "0.8-0.9", "n": 62, "predicted": 0.852, "actual": 0.742}, {"bin": "0.9-1.0", "n": 179, "predicted": 0.965, "actual": 0.939}]}}
+  calibration (every decision): brier 0.199 (base rate 0.239), ece 0.084, n 7938; (first decision per turn): brier 0.206, ece 0.099, n 1066
+{"opponent": "Easy", "deck": "Mono-Green Landfall", "games": 100, "failed": 0, "win_rate": 0.55, "ci_low": 0.45244427031643447, "ci_high": 0.6438562489359654, "aborted": 0, "avg_turns": 13.42, "seconds": 66, "calibration_per_turn": {"n": 978, "brier": 0.24644288899650435, "log_loss": 0.7016754969271635, "ece": 0.21697836140480659, "base_rate_brier": 0.2454458203169107, "reliability": [{"bin": "0.0-0.1", "n": 201, "predicted": 0.041, "actual": 0.204}, {"bin": "0.1-0.2", "n": 193, "predicted": 0.151, "actual": 0.487}, {"bin": "0.2-0.3", "n": 164, "predicted": 0.246, "actual": 0.555}, {"bin": "0.3-0.4", "n": 115, "predicted": 0.342, "actual": 0.583}, {"bin": "0.4-0.5", "n": 62, "predicted": 0.443, "actual": 0.742}, {"bin": "0.5-0.6", "n": 36, "predicted": 0.547, "actual": 0.806}, {"bin": "0.6-0.7", "n": 33, "predicted": 0.648, "actual": 0.818}, {"bin": "0.7-0.8", "n": 36, "predicted": 0.75, "actual": 0.778}, {"bin": "0.8-0.9", "n": 30, "predicted": 0.855, "actual": 0.867}, {"bin": "0.9-1.0", "n": 108, "predicted": 0.968, "actual": 0.981}]}}
+  calibration (every decision): brier 0.203 (base rate 0.220), ece 0.191, n 9817; (first decision per turn): brier 0.246, ece 0.217, n 978
+/home/cbu-5090-left/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 2 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
