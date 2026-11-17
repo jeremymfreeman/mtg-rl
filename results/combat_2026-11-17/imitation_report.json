@@ -1,0 +1,113 @@
+{
+  "init": "runs/multi5/rl_vectors/iter_0875.pt",
+  "games": 2094,
+  "teacher": "Hard",
+  "opponent": "Easy",
+  "decks": [
+    "Dimir Excruciator",
+    "Izzet Spellementals",
+    "Mardu Discard",
+    "Dimir Midrange",
+    "Boros Dragons",
+    "Pauper: Grixis Affinity",
+    "Vintage: Dredge",
+    "Pioneer: Jeskai Lessons",
+    "Starter: Azorius Flyers",
+    "Modern: Esper Blink",
+    "Pioneer: Azorius Control",
+    "Legacy: Doomsday",
+    "Vintage: Sphere Shops",
+    "Legacy: Oops! All Spells",
+    "Modern: Affinity",
+    "Pioneer: Abzan Greasefang",
+    "Pauper: Mono Red Rally",
+    "Pioneer: Izzet Prowess",
+    "Legacy: Eldrazi",
+    "Pauper: Elves",
+    "Starter: Green Stompy",
+    "Pauper: Madness Burn",
+    "Pioneer: Mono-Red Prowess",
+    "Starter: Red Deck Wins",
+    "Pauper: Mono Red Madness",
+    "Pauper: White Aggro",
+    "Starter: White Weenie"
+  ],
+  "epochs": [
+    {
+      "train": {
+        "lessons": 25304,
+        "others": 104938,
+        "ce": 1.0294610549004732,
+        "top1": 0.6518732216250395,
+        "ref_top1": 0.5417720518495099,
+        "kl": 0.020621234237962853,
+        "same_move": 0.9183517886752177,
+        "value_mse": 0.0038169803527593874
+      },
+      "val": {
+        "lessons": 2518,
+        "others": 8796,
+        "ce": 0.7440514416804477,
+        "top1": 0.7184273232724384,
+        "ref_top1": 0.5762509928514694,
+        "kl": 0.021888773774845917,
+        "same_move": 0.9452023647112324,
+        "value_mse": 0.004153747526765674
+      }
+    },
+    {
+      "train": {
+        "lessons": 25304,
+        "others": 104938,
+        "ce": 0.7491584886589779,
+        "top1": 0.7205975339867214,
+        "ref_top1": 0.5417720518495099,
+        "kl": 0.018530334770335763,
+        "same_move": 0.9244696868627189,
+        "value_mse": 0.0026402305614063554
+      },
+      "val": {
+        "lessons": 2518,
+        "others": 8796,
+        "ce": 0.6746300719293742,
+        "top1": 0.7490071485305798,
+        "ref_top1": 0.5762509928514694,
+        "kl": 0.02324739251016432,
+        "same_move": 0.9461118690313779,
+        "value_mse": 0.003646827396332839
+      }
+    },
+    {
+      "train": {
+        "lessons": 25304,
+        "others": 104938,
+        "ce": 0.6698977571327347,
+        "top1": 0.7525687638318053,
+        "ref_top1": 0.5417720518495099,
+        "kl": 0.01775446459846598,
+        "same_move": 0.9249556881206046,
+        "value_mse": 0.002450402315133589
+      },
+      "val": {
+        "lessons": 2518,
+        "others": 8796,
+        "ce": 0.6372953798204684,
+        "top1": 0.7581413820492454,
+        "ref_top1": 0.5762509928514694,
+        "kl": 0.024353644883886093,
+        "same_move": 0.944406548431105,
+        "value_mse": 0.0036896570389070766
+      }
+    }
+  ],
+  "before": {
+    "lessons": 2518,
+    "others": 8796,
+    "ce": 1.9675651017023137,
+    "top1": 0.5762509928514694,
+    "ref_top1": 0.5762509928514694,
+    "kl": 0.0,
+    "same_move": 1.0,
+    "value_mse": 0.0
+  }
+}

@@ -1,0 +1,24 @@
+killed worker 26564 at 3.1 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 197864, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness'], 'build_combat': True}
+killed worker 39500 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 199542, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness'], 'build_combat': True}
+
+thread '<unnamed>' (8112) panicked at B:\Repos\mtg-rl\engine\phase\crates\engine\src\game\stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 37624 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 202330, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness'], 'build_combat': True}
+
+thread '<unnamed>' (26756) panicked at B:\Repos\mtg-rl\engine\phase\crates\engine\src\game\stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 10960 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 50000090, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control'], 'build_combat': True}
+killed worker 38920 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 203254, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness'], 'build_combat': True}
+
+thread '<unnamed>' (37556) panicked at B:\Repos\mtg-rl\engine\phase\crates\engine\src\game\stack.rs:109:10:
+resolution abandonment cannot clear a buried ability continuation: UnexpectedTop { expected: AbilityContinuation, actual: PostReplacement }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+killed worker 26660 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'net', 'seed': 203762, 'seat': 0, 'opponent': 'Hard', 'sample': True, 'keep_steps': True, 'decks': ['Pauper: Mono Red Madness', 'Pauper: Mono Red Madness'], 'build_combat': True}
