@@ -41,9 +41,10 @@ LADDER = ["VeryEasy", "Easy", "Medium", "Hard"]
 EVAL_SEED = 50_000_000
 
 
-def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRROR_DECK) -> dict:
-    tasks = [{"agent": "net", "checkpoint": checkpoint, "seed": EVAL_SEED + i, "seat": i % 2,
-              "opponent": opponent, "sample": False, "decks": [deck, deck]} for i in range(games)]
+def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRROR_DECK,
+             build_combat: bool = True) -> dict:
+    tasks = [{"agent": "net", "checkpoint": checkpoint, "seed": EVAL_SEED + i, "seat": i % 2, "opponent": opponent,
+              "sample": False, "decks": [deck, deck], "build_combat": build_combat} for i in range(games)]
     played = run_tasks(pool, vs_engine, tasks, game_timeout(opponent))
     results = [r for r in played if r is not None and not r.engine_error]
     wins = sum(r.outcome for r in results)
@@ -52,18 +53,21 @@ def evaluate(pool, checkpoint: str, opponent: str, games: int, deck: str = MIRRO
     outs = [r.outcome for r in results for s in r.steps]
     cal = calibration(np.array(preds), np.array(outs)) if preds else {}
     return {"opponent": opponent, "deck": deck, "games": len(results), "failed": len(played) - len(results), "win_rate": rate, "ci_low": lo, "ci_high": hi,
+            "combat": "built" if build_combat else "engine",
             "aborted": sum(r.aborted for r in results), "avg_turns": float(np.mean([r.turns for r in results])),
             "brier": cal.get("brier"), "ece": cal.get("ece")}
 
 
 def grow_optimizer_state(opt) -> None:
-    """After the card table grew (mtgrl.model.load), pad the card ID embedding's Adam moments with zeros for the
-    new rows, as if those rows had never had a gradient."""
+    """After the model grew on load (mtgrl.model.load: new rows in the card table, new object features), pad
+    the Adam moments of the parameters that grew with zeros, as if the new entries had never had a gradient."""
     for p, st in opt.state.items():
         for key in ("exp_avg", "exp_avg_sq"):
             m = st.get(key)
-            if m is not None and m.shape != p.shape and m.shape[1:] == p.shape[1:] and m.shape[0] < p.shape[0]:
-                st[key] = torch.cat([m, m.new_zeros((p.shape[0] - m.shape[0], *m.shape[1:]))])
+            if m is not None and m.shape != p.shape and m.dim() == p.dim() and all(a <= b for a, b in zip(m.shape, p.shape)):
+                grown = m.new_zeros(p.shape)
+                grown[tuple(slice(n) for n in m.shape)] = m
+                st[key] = grown
 
 
 def write_state(path: Path, state: dict) -> None:
@@ -99,6 +103,9 @@ def main() -> None:
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--value-target", choices=["outcome", "lambda"], default="outcome",
                     help="value head target: the game result, or the TD(lambda) return")
+    ap.add_argument("--engine-combat", action="store_true",
+                    help="limit attacks and blocks to the engine's action list (none / one creature / all "
+                         "attackers), as before 2026-11-17, instead of building them (mtgrl/play.py)")
     ap.add_argument("--curriculum", action="store_true", help="train the decks a few at a time (see above)")
     ap.add_argument("--focus-decks", type=int, default=2, help="curriculum: decks in focus at once")
     ap.add_argument("--focus-share", type=float, default=0.75, help="curriculum: share of games for the focus decks")
@@ -133,6 +140,7 @@ def main() -> None:
         grow_optimizer_state(opt)
 
     eval_decks = args.eval_decks or args.decks
+    build = not args.engine_combat
     deadline = time.time() + args.hours * 3600
     recent: dict[str, float] = {}
     if args.curriculum:
@@ -155,7 +163,7 @@ def main() -> None:
             open(out / "metrics.jsonl", "a") as metrics, open(out / "evals.jsonl", "a") as evals:
         if state["iteration"] == 0 and not state.get("initial_eval_done"):
             for opp, deck in [(o, d) for d in eval_decks for o in args.eval_opponents]:
-                e = evaluate(pool, str(latest), opp, args.eval_games, deck) | {"iteration": 0}
+                e = evaluate(pool, str(latest), opp, args.eval_games, deck, build) | {"iteration": 0}
                 evals.write(json.dumps(e) + "\n")
                 evals.flush()
                 print("eval", e, flush=True)
@@ -169,12 +177,13 @@ def main() -> None:
                 plan = curriculum.plan_games(state["curriculum"], args.decks, args.games_per_iter, state["seed"],
                                              LADDER, cur_cfg)
                 tasks = [{"agent": "net", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
-                          "opponent": opp, "sample": True, "keep_steps": True, "decks": [deck, deck]}
+                          "opponent": opp, "sample": True, "keep_steps": True, "decks": [deck, deck],
+                          "build_combat": build}
                          for i, (deck, opp) in enumerate(plan)]
             else:
                 opponent = LADDER[state["level"]]
                 tasks = [{"agent": "net", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
-                          "opponent": opponent, "sample": True, "keep_steps": True,
+                          "opponent": opponent, "sample": True, "keep_steps": True, "build_combat": build,
                           "decks": deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")}
                          for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
@@ -193,6 +202,9 @@ def main() -> None:
                 pace[d] = round(mean if d not in pace else 0.7 * pace[d] + 0.3 * mean, 1)
 
             wins = sum(r.outcome for r in results)
+            # Built attacks and blocks: how often Scry was asked "one more creature, or stop", and how often it
+            # added one (action 0 is "stop").
+            asked = [s.action > 0 for r in results for s in r.steps if s.decision.meta.get("adding")]
             preds = [s.value for r in results for s in r.steps]
             outs = [r.outcome for r in results for s in r.steps]
             stats = update(model, opt, results, cfg, device)
@@ -249,6 +261,8 @@ def main() -> None:
                    "longest_game_s": round(max((r.seconds for r in results), default=0)),
                    "total_s": round(time.time() - t0), "value_target": args.value_target,
                    "cancel_guard": True,  # games played with the CancelCast loop guard (mtgrl/play.py)
+                   "combat": "built" if build else "engine",  # attacks and blocks built by the policy, or the engine's list
+                   "add_decisions": len(asked), "added": int(sum(asked)),
                    **({"curriculum": cur_row} if cur_row else {}),
                    **stats}
             metrics.write(json.dumps(row) + "\n")
@@ -264,7 +278,7 @@ def main() -> None:
                 for opp, deck in [(o, d) for d in eval_decks for o in args.eval_opponents]:
                     if opp in ("Medium", "Hard") and it % args.slow_eval_every:
                         continue
-                    e = evaluate(pool, str(latest), opp, args.eval_games, deck) | {"iteration": it}
+                    e = evaluate(pool, str(latest), opp, args.eval_games, deck, build) | {"iteration": it}
                     evals.write(json.dumps(e) + "\n")
                     evals.flush()
                     print("eval", e, flush=True)

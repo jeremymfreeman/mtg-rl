@@ -214,7 +214,7 @@ def collate(decisions: list[Decision], device: str | torch.device = "cpu") -> di
         if d.obj_rows is not None:
             out["obj_rows"][i, :k] = d.obj_rows
             out["act_rows"][i, :m] = d.act_rows
-        out["obj_feats"][i, :k] = d.obj_feats
+        out["obj_feats"][i, :k, :d.obj_feats.shape[1]] = d.obj_feats  # older decisions have fewer columns
         out["obj_mask"][i, :k] = True
         out["act_tokens"][i, :m] = d.act_tokens
         out["act_refs"][i, :m] = d.act_refs
@@ -233,7 +233,11 @@ def load(path, device: str | torch.device = "cpu") -> tuple[Scry, dict]:
     ckpt = torch.load(path, map_location=device, weights_only=False)
     # Checkpoints from before card vectors have no card_features key: they used hashed card names.
     model = Scry(ModelConfig(**{"card_features": "hash", **ckpt["config"]})).to(device)
-    model.load_state_dict(ckpt["state_dict"])
+    state = ckpt["state_dict"]
+    w = state["obj_in.weight"]
+    if w.shape[1] < OBJECT_FEATURES:  # saved before an object feature was added: the new inputs start at zero
+        state["obj_in.weight"] = torch.cat([w, w.new_zeros(w.shape[0], OBJECT_FEATURES - w.shape[1])], 1)
+    model.load_state_dict(state)
     if model.cfg.card_features == "vectors":  # the card table on disk may have grown since this was saved
         from mtgrl.cards import card_table
 

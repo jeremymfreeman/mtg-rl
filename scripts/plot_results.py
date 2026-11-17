@@ -46,7 +46,7 @@ CATEGORICAL = list(SERIES.values())  # fixed slot order
 
 def setting_changes(run: Path) -> list[tuple[int, str]]:
     """Iterations after which the run's training settings changed (rows before the field existed used "outcome")."""
-    changes, prev, guard, decks, focus = [], "outcome", False, 0, False
+    changes, prev, guard, decks, focus, built = [], "outcome", False, 0, False, False
     rows = read_jsonl(run / "metrics.jsonl")
     for i, r in enumerate(rows):
         if r.get("curriculum") and not focus:
@@ -57,6 +57,9 @@ def setting_changes(run: Path) -> list[tuple[int, str]]:
             changes.append((r["iteration"] - 1, "value target -> TD(λ)" if target == "lambda" else f"value target -> {target}"))
         if r.get("cancel_guard") and not guard:
             changes.append((r["iteration"] - 1, "cast-cancel loop guard"))
+        if r.get("combat") == "built" and not built:
+            changes.append((r["iteration"] - 1, "builds its own attacks and blocks"))
+            built = True
         # Rows record the training pool size ("pool") from 2026-10-16; before that, count the decks played (an
         # iteration may miss a few decks of a large pool, so take the most over the next few iterations).
         n = r.get("pool") or len(r.get("by_deck") or {})

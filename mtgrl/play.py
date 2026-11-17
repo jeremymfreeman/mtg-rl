@@ -3,10 +3,16 @@
 The learning agent only ever sees `Game.encode` + the legal actions for its own seat (no hidden information).
 The engine rejects a listed action now and then (state unchanged); those indices are banned and the policy
 chooses again. Decisions with a single legal action are applied without asking the policy.
+
+Attacks and blocks: the engine's action list only has "no creatures", each single creature, and "all
+attackers" (for blocks: one blocker on one attacker), while the built-in AI declares any combination through
+its own combat code. So a policy that can (the network) builds its declaration one creature at a time, see
+`build_declaration`.
 """
 
 from __future__ import annotations
 
+import json
 import math
 import random
 from dataclasses import dataclass, field
@@ -15,7 +21,7 @@ from typing import Callable
 import numpy as np
 
 from mtgrl.engine import Game, meta_decks, new_game
-from mtgrl.features import Decision, encode_decision
+from mtgrl.features import ATTACKING, BLOCKING, PICKED_BLOCKERS, Decision, encode_decision
 
 MIRROR_DECK = "Mono-Green Landfall"
 MAX_AGENT_DECISIONS = 1500  # normal games need a few hundred; more means the agent is looping
@@ -74,7 +80,8 @@ class GameResult:
         return float(self.winner == self.agent_seat)
 
 
-# A policy maps (game, seat, banned indices) -> (action index, Step or None).
+# A policy maps (game, seat, banned indices) -> (action index, Step or None). One with `builds_combat` set also
+# takes (options, marks) to choose among options other than the engine's list (see `build_declaration`).
 Policy = Callable[[Game, int, set], tuple[int, Step | None]]
 
 
@@ -83,8 +90,8 @@ def net_policy(model, sample: bool = True, rng: random.Random | None = None) -> 
 
     rng = rng or random.Random()
 
-    def act(game: Game, seat: int, banned: set) -> tuple[int, Step]:
-        decision = encode_decision(game, seat)
+    def act(game: Game, seat: int, banned: set, options: list[str] | None = None, marks=None) -> tuple[int, Step]:
+        decision = encode_decision(game, seat, options, marks)
         if banned:  # kept with the decision so PPO recomputes log-probs under the same mask
             decision.meta["banned"] = sorted(banned)
         probs, value = policy_value(model, decision, banned)
@@ -94,6 +101,7 @@ def net_policy(model, sample: bool = True, rng: random.Random | None = None) -> 
             idx = int(np.argmax(probs))
         return idx, Step(decision, idx, math.log(max(probs[idx], 1e-12)), value, game.turn())
 
+    act.builds_combat = True
     return act
 
 
@@ -106,11 +114,14 @@ def random_policy(rng: random.Random | None = None) -> Policy:
     return act
 
 
-def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, seed: int = 0) -> GameResult:
-    """The policy plays `agent_seat`; the built-in AI at difficulty `opponent` plays the other seat."""
+def play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, seed: int = 0,
+                   build_combat: bool = True) -> GameResult:
+    """The policy plays `agent_seat`; the built-in AI at difficulty `opponent` plays the other seat.
+    `build_combat=False` limits attacks and blocks to the engine's action list, as before 2026-11-17."""
     result = GameResult(seed, agent_seat, opponent, None, 0)
     try:
-        _play_vs_engine(game, policy, agent_seat, opponent, result)
+        _play_vs_engine(game, policy, agent_seat, opponent, result,
+                        build_combat and getattr(policy, "builds_combat", False))
     except RuntimeError:  # engine panic (a rules-engine bug in some deck/board combinations)
         result.aborted = result.engine_error = True
     result.winner = game.winner()
@@ -145,7 +156,72 @@ def dead_end_casts(game: Game, seat: int, actions: list[str]) -> set[int]:
     return dead
 
 
-def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult) -> None:
+# Declarations the policy builds itself: the list in the action's data, and the "nothing (more)" action.
+DECLARATIONS = {"DeclareAttackers": ("attacks", '{"type":"DeclareAttackers","data":{"attacks":[],"bands":[]}}'),
+                "DeclareBlockers": ("assignments", '{"type":"DeclareBlockers","data":{"assignments":[]}}')}
+
+
+def _addable(singles: dict, chosen: list[int]) -> list[int]:
+    """Single-creature actions whose creature isn't in the declaration yet."""
+    used = {singles[i][0] for i in chosen}
+    return [i for i in singles if singles[i][0] not in used]
+
+
+def _picked_marks(kind: str, singles: dict, chosen: list[int]) -> list[tuple[int, int, float]]:
+    """Object-feature marks (mtgrl.features.encode_decision) for the creatures picked so far."""
+    if kind == "DeclareAttackers":
+        return [(singles[i][0], ATTACKING, 1.0) for i in chosen]
+    return [m for i in chosen for m in ((singles[i][0], BLOCKING, 1.0), (singles[i][1], PICKED_BLOCKERS, 0.5))]
+
+
+def _single_entries(actions: list[str], key: str) -> dict:
+    """action index -> its one [creature, attack target | blocked attacker] entry, for single-creature actions."""
+    singles = {}
+    for i, a in enumerate(actions):
+        data = json.loads(a).get("data")
+        entries = data.get(key) if isinstance(data, dict) else None
+        if entries is not None and len(entries) == 1:
+            singles[i] = entries[0]
+    return singles
+
+
+def build_declaration(game: Game, policy: Policy, seat: int, actions: list[str],
+                      first: int) -> tuple[str | None, list[Step]]:
+    """Extend the attack or block the policy just chose (`first`, an index into the engine's `actions`) one
+    creature at a time. If `first` declares a single creature, the policy is asked again: stop, or add one of
+    the other single-creature actions (attackers: another attacker; blockers: another blocker, on any attacker,
+    so two can block the same one). Creatures picked so far are marked in what the policy sees: attackers as
+    attacking, blockers as blocking, and each attacker carries how many blockers were picked for it. This goes
+    on until the policy stops or no creature is left. Returns the combined declaration as action JSON (None if
+    nothing was added, so `first` stands) and the extra decisions made."""
+    kind = game.waiting_for()
+    if kind not in DECLARATIONS:
+        return None, []
+    key, stop = DECLARATIONS[kind]
+    singles = _single_entries(actions, key)
+    if first not in singles:  # no creatures, all attackers, a forced or gang declaration: nothing to add to
+        return None, []
+    chosen, steps = [first], []
+    while True:
+        rest = _addable(singles, chosen)
+        if not rest:
+            break
+        marks = _picked_marks(kind, singles, chosen)
+        pick, step = policy(game, seat, set(), [stop] + [actions[i] for i in rest], marks)
+        if step is not None and step.decision is not None:
+            step.decision.meta["adding"] = kind  # an "add a creature or stop" decision, for the run's statistics
+        steps.append(step)
+        if pick == 0:
+            break
+        chosen.append(rest[pick - 1])
+    if len(chosen) == 1:
+        return None, steps
+    data = {key: [singles[i] for i in chosen]} | ({"bands": []} if kind == "DeclareAttackers" else {})
+    return json.dumps({"type": kind, "data": data}, separators=(",", ":")), steps
+
+
+def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult,
+                    build_combat: bool = False) -> None:
     banned: set[int] = set()
     decisions = 0
     # A cast that ends in CancelCast puts the game back where it was, so a greedy policy can repeat it until
@@ -188,8 +264,16 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
             idx, step = 0, None
         else:
             idx, step = policy(game, seat, banned)
+        declaration, more = (build_declaration(game, policy, seat, actions, idx) if build_combat and n > 1
+                             else (None, []))
         try:
-            game.apply(idx)
+            if declaration is not None:
+                try:
+                    game.apply_json(declaration)
+                except ValueError:  # the engine rejects the combination: the first creature alone stands
+                    game.apply(idx)
+            else:
+                game.apply(idx)
         except ValueError:
             banned.add(idx)
             continue
@@ -200,6 +284,7 @@ def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, 
             cancelled.add(casting)
         if step is not None:
             result.steps.append(step)
+        result.steps.extend(more)
 
 
 def teacher_game(game: Game, difficulty: str) -> tuple[list[tuple[int, Decision, int]], int | None]:

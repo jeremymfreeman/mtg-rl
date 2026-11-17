@@ -179,7 +179,8 @@ def run_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900) ->
 
 def vs_engine(task: dict):
     """task: agent ("net" | "search" | "random" | "mc"), checkpoint, seed, seat, opponent, sample, keep_steps,
-    mc options, search options (SearchConfig fields)."""
+    build_combat (False: attacks and blocks only from the engine's list), mc options, search options
+    (SearchConfig fields)."""
     from mtgrl.play import flat_mc_policy, net_policy, play_vs_engine, random_policy
 
     start = time.time()
@@ -195,7 +196,8 @@ def vs_engine(task: dict):
         policy = flat_mc_policy(task.get("worlds", 4), task.get("playout_actions", 150), rng)
     else:
         policy = random_policy(rng)
-    result = play_vs_engine(_game(task), policy, task["seat"], task["opponent"], task["seed"])
+    result = play_vs_engine(_game(task), policy, task["seat"], task["opponent"], task["seed"],
+                            task.get("build_combat", True))
     result.decks = task.get("decks")
     result.seconds = time.time() - start
     if not task.get("keep_steps", False):

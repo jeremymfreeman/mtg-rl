@@ -13,7 +13,7 @@ torch = pytest.importorskip("torch")
 if not (engine.CARDS_ROOT / "card-data.json").exists():
     pytest.skip("card-data.json not generated (run scripts/build_engine.sh)", allow_module_level=True)
 
-from mtgrl.features import OBJECT_FEATURES, encode_decision  # noqa: E402
+from mtgrl.features import ENGINE_OBJECT_FEATURES, OBJECT_FEATURES, encode_decision  # noqa: E402
 from mtgrl.metrics import calibration, wilson  # noqa: E402
 from mtgrl.cards import card_table  # noqa: E402
 from mtgrl.model import ModelConfig, Scry, budget_batches, collate, load, save  # noqa: E402
@@ -34,7 +34,7 @@ def test_encode_excludes_hidden_cards(midgame):
     glob, phase, ids, names, feats = midgame.encode(0)
     assert hidden.isdisjoint(ids)
     assert set(state["players"][0]["hand"]) <= set(ids)
-    assert len(feats[0]) == OBJECT_FEATURES and len(glob) == 17
+    assert len(feats[0]) == ENGINE_OBJECT_FEATURES and len(glob) == 17
 
 
 def test_determinize_resamples_only_opponent(midgame):
@@ -267,3 +267,76 @@ def test_card_table_cache_matches_and_refreshes(midgame):
         after = model(b)[1]
         model.cards._table_cache = None
         assert torch.allclose(after, model(b)[1]) and not torch.allclose(after, first)
+
+
+def test_declarations_are_built_one_creature_at_a_time():
+    """The engine lists only single attackers/blockers (and all attackers); the policy adds creatures one by one
+    and the engine accepts the combined declaration."""
+    from mtgrl.play import DECLARATIONS, build_declaration, deck_game
+
+    def add_every_creature(game, seat, banned, options=None, marks=None):
+        if options is None:
+            return 0, None
+        assert json.loads(options[0])["data"][DECLARATIONS[game.waiting_for()][0]] == []  # option 0 stops
+        assert marks  # the creatures picked so far are shown to the policy
+        return 1, None
+
+    rng = random.Random(3)
+    built = set()
+    game = deck_game(0, "Starter: Green Stompy", "Starter: Green Stompy")
+    for _ in range(4000):
+        if game.is_terminal() or len(built) == 2:
+            break
+        actions, kind = game.legal_actions(), game.waiting_for()
+        if kind in DECLARATIONS and kind not in built:
+            key = DECLARATIONS[kind][0]
+            singles = [i for i, a in enumerate(actions) if len(json.loads(a)["data"][key]) == 1]
+            creatures = {json.loads(actions[i])["data"][key][0][0] for i in singles}
+            if len(creatures) > 1:
+                declaration, steps = build_declaration(game, add_every_creature, game.acting_player(), actions,
+                                                       singles[0])
+                assert len(json.loads(declaration)["data"][key]) == len(creatures)
+                assert len(steps) == len(creatures) - 1
+                if kind == "DeclareAttackers":  # (every blocker on one attacker isn't always legal)
+                    world = game.copy()
+                    world.apply_json(declaration)
+                    assert len(json.loads(world.state_json())["combat"]["attackers"]) == len(creatures)
+                built.add(kind)
+        try:
+            game.apply(rng.randrange(len(actions)))
+        except ValueError:
+            pass
+    assert built == set(DECLARATIONS)
+
+
+def test_net_builds_combat_in_a_full_game():
+    from mtgrl.features import PICKED_BLOCKERS
+    from mtgrl.play import deck_game
+
+    model = Scry().eval()
+    deck = "Starter: Green Stompy"
+    picked = 0
+    for seed in range(3):
+        result = play_vs_engine(deck_game(seed, deck, deck), net_policy(model, rng=random.Random(0)), seed % 2,
+                                "VeryEasy")
+        assert result.winner in (0, 1) and not result.aborted
+        assert all(s.decision.obj_feats.shape[1] == OBJECT_FEATURES for s in result.steps)
+        picked += sum(bool(s.decision.obj_feats[:, PICKED_BLOCKERS].any()) for s in result.steps)
+    assert picked  # some decisions were made with blockers already picked
+
+
+def test_checkpoints_and_decisions_from_before_an_object_feature(midgame, tmp_path):
+    """Loading pads the object-feature weights with zeros, and narrower saved decisions still batch."""
+    model = Scry(ModelConfig(card_features="hash")).eval()
+    save(model, tmp_path / "new.pt")
+    ckpt = torch.load(tmp_path / "new.pt", weights_only=False)
+    ckpt["state_dict"]["obj_in.weight"] = ckpt["state_dict"]["obj_in.weight"][:, :25].clone()
+    torch.save(ckpt, tmp_path / "old.pt")
+    loaded, _ = load(tmp_path / "old.pt")
+    assert loaded.obj_in.weight.shape[1] == OBJECT_FEATURES and not loaded.obj_in.weight[:, 25:].any()
+    decision = encode_decision(midgame, midgame.acting_player())
+    narrow = copy.copy(decision)
+    narrow.obj_feats = decision.obj_feats[:, :25]
+    with torch.no_grad():
+        a, b = loaded(collate([decision]))[0], loaded(collate([narrow]))[0]
+    assert torch.equal(a, b)
