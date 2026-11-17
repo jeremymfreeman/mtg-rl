@@ -340,3 +340,33 @@ def test_checkpoints_and_decisions_from_before_an_object_feature(midgame, tmp_pa
     with torch.no_grad():
         a, b = loaded(collate([decision]))[0], loaded(collate([narrow]))[0]
     assert torch.equal(a, b)
+
+
+def test_combat_lessons_rebuild_the_teachers_declaration():
+    """The lessons made from a built-in AI attack or block, followed in order, build that same declaration."""
+    from mtgrl.play import DECLARATIONS, _canonical, build_declaration, declaration_lessons, deck_game
+
+    rng = random.Random(1)
+    checked = {kind: 0 for kind in DECLARATIONS}
+    for seed in range(3):
+        game = deck_game(seed, "Starter: Green Stompy", "Starter: Green Stompy")
+        for _ in range(3000):
+            if game.is_terminal() or game.acting_player() is None:
+                break
+            actions, kind, seat = game.legal_actions(), game.waiting_for(), game.acting_player()
+            if kind in DECLARATIONS and len(actions) > 1:
+                key = DECLARATIONS[kind][0]
+                declared = game.ai_suggest("Hard")
+                lessons = declaration_lessons(game, seat, actions, declared, rng)
+                if len(_canonical(declared, key)) > 1 and lessons:
+                    picks = iter(target for _, target in lessons[1:])
+                    built, steps = build_declaration(game, lambda g, s, b, options=None, marks=None: (next(picks), None),
+                                                     seat, actions, lessons[0][1])
+                    rebuilt = built if built is not None else actions[lessons[0][1]]
+                    assert _canonical(rebuilt, key) == _canonical(declared, key)
+                    assert len(steps) == len(lessons) - 1 and next(picks, None) is None
+                    assert all(d.num_actions > t for d, t in lessons)
+                    checked[kind] += 1
+            if not game.run_ai([seat], "Easy", max_actions=1):
+                break
+    assert all(checked.values()), checked

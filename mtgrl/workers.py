@@ -232,3 +232,14 @@ def teacher(task: dict):
         outcome = 0.5 if winner is None else float(winner == seat)
         out.append((decision, idx, outcome))
     return out, winner
+
+
+def combat_lessons(task: dict):
+    """task: checkpoint, seed, seat, opponent, teacher, decks. Lessons in building attacks and blocks from one
+    game (mtgrl.play.combat_lesson_game): ([(decision, option to pick)], [other decisions])."""
+    from mtgrl.play import combat_lesson_game, net_policy
+
+    rng = random.Random(task["seed"] * 7919 + 1)
+    policy = net_policy(_model(task["checkpoint"]), sample=True, rng=rng)
+    return combat_lesson_game(_game(task), policy, task["seat"], task["opponent"], task["teacher"], rng,
+                              task.get("keep", 0.25))

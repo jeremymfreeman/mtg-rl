@@ -220,6 +220,95 @@ def build_declaration(game: Game, policy: Policy, seat: int, actions: list[str],
     return json.dumps({"type": kind, "data": data}, separators=(",", ":")), steps
 
 
+def _canonical(action: str, key: str) -> list[str] | None:
+    data = json.loads(action).get("data")
+    entries = data.get(key) if isinstance(data, dict) else None
+    return None if entries is None else sorted(json.dumps(e, separators=(",", ":")) for e in entries)
+
+
+def declaration_lessons(game: Game, seat: int, actions: list[str], declared: str,
+                        rng: random.Random) -> list[tuple[Decision, int]]:
+    """The decisions that build `declared` (an attack or block, as action JSON) the way `build_declaration`
+    asks for them, as (decision, option to pick): the first creature (or the engine's action, if `declared` is
+    in its list), each further creature in a random order, then "stop". [] if it can't be built that way."""
+    kind = game.waiting_for()
+    key, stop = DECLARATIONS[kind]
+    want = _canonical(declared, key)
+    listed = [_canonical(a, key) for a in actions]
+    if want is None:
+        return []
+    if len(want) != 1 and want in listed:  # no creatures, all attackers, a gang block: one decision
+        return [(encode_decision(game, seat, actions), listed.index(want))]
+    singles = _single_entries(actions, key)
+    by_entry = {listed[i][0]: i for i in singles}
+    if not want or any(e not in by_entry for e in want):
+        return []
+    order = [by_entry[e] for e in want]
+    rng.shuffle(order)
+    out = [(encode_decision(game, seat, actions), order[0])]
+    chosen = [order[0]]
+    for nxt in order[1:] + [None]:
+        rest = _addable(singles, chosen)
+        if not rest:
+            break
+        if nxt is not None and nxt not in rest:  # e.g. one creature blocking two attackers
+            return []
+        decision = encode_decision(game, seat, [stop] + [actions[i] for i in rest], _picked_marks(kind, singles, chosen))
+        out.append((decision, 0 if nxt is None else 1 + rest.index(nxt)))
+        if nxt is not None:
+            chosen.append(nxt)
+    return out
+
+
+def combat_lesson_game(game: Game, policy: Policy, seat: int, opponent: str, teacher: str, rng: random.Random,
+                       keep: float = 0.25) -> tuple[list[tuple[Decision, int]], list[Decision]]:
+    """A game for teaching the policy to build attacks and blocks: the policy plays `seat` and the built-in AI
+    (`opponent`) the other seat, but every attack and block, on both seats, is the one the built-in AI at
+    difficulty `teacher` would declare. Returns those declarations as lessons (`declaration_lessons`) and a
+    sample (`keep`) of the policy's other decisions, for checking that it still plays them as before. A game
+    the engine fails in gives nothing."""
+    lessons: list = []
+    others: list = []
+
+    def ai_moves(actor: int) -> bool:
+        return bool(game.run_ai([actor], opponent, max_actions=1))
+
+    try:
+        for _ in range(4 * MAX_AGENT_DECISIONS):
+            if game.is_terminal() or game.turn() > MAX_TURNS:
+                break
+            actor = game.acting_player()
+            if actor is None:
+                break
+            actions = game.legal_actions()
+            if len(actions) > 1 and game.waiting_for() in DECLARATIONS:
+                declared = game.ai_suggest(teacher)
+                if declared:
+                    found = declaration_lessons(game, actor, actions, declared, rng)
+                    try:
+                        game.apply_json(declared)
+                        lessons += found
+                        continue
+                    except ValueError:
+                        pass
+                if not ai_moves(actor):
+                    break
+            elif actor == seat and len(actions) > 1:
+                idx, step = policy(game, actor, set())
+                try:
+                    game.apply(idx)
+                    if rng.random() < keep:
+                        others.append(step.decision)
+                except ValueError:
+                    if not ai_moves(actor):
+                        break
+            elif not ai_moves(actor):
+                break
+    except RuntimeError:
+        return [], []
+    return lessons, others
+
+
 def _play_vs_engine(game: Game, policy: Policy, agent_seat: int, opponent: str, result: GameResult,
                     build_combat: bool = False) -> None:
     banned: set[int] = set()
