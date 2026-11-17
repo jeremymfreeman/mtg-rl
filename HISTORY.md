@@ -695,3 +695,141 @@ forgetting: it was in focus once and has only had review games since.
    replies better.
 7. **Keep what already works.** Pick checkpoints by held-out evals (522 is still the best), give done decks a
    bigger review share (Izzet), and confirm search's gain against Hard on the desktop's paired seeds.
+
+## 2026-11-16/17: Scry builds its own attacks and blocks
+
+**Setup.** Back on the desktop (`run_snapshot.py restore` at iteration 875, 14 workers).
+
+**What was wrong.** The decks Scry plays worst are the ones that win by attacking and blocking with creatures
+(Starter: Green Stompy, Starter: White Weenie, Starter: Azorius Flyers, Pauper: White Aggro: 30-35% in the table
+above). The engine's `legal_actions` is the built-in AI's candidate list (`ai_support/candidates.rs`), and for
+combat it only has: attack with no creatures, with any one creature, or with all of them; block with no creatures
+or with one blocker on one attacker. The built-in AI isn't limited to that list, because its own combat code
+(`phase-ai/combat_ai.rs`) declares any combination. So Scry could never attack with two of its three creatures or
+block two attackers, and its opponent could.
+
+**The builder** (`build_declaration` in `mtgrl/play.py`, commit e6ef849). After Scry picks a single attacker or
+blocker, it is asked again: "stop", or one more creature from the single-creature actions that are left. The
+creatures picked so far are marked in the object features (attacking, blocking, and a new 26th feature: blockers
+already picked for that attacker). When it stops, the declaration goes to the engine in one piece
+(`Game.apply_json`), which checks that it is legal; if the engine refuses it, the first pick alone is played. Each
+step is an ordinary PPO decision. Checkpoints from before load unchanged: the new input column starts at zero
+weights, and Adam's moments are padded the same way. `--engine-combat` gives the old behavior.
+
+**Before any training on it**, iteration 875, 200 games per deck against Easy, the same deals with and without the
+builder (`scripts/compare_combat.py`, greedy):
+
+| Deck | Engine's list | Built | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Green Stompy | 22.5% | 24.5% | +2.0 (-0.4 to +4.4) |
+| Starter: White Weenie | 53.5% | 54.0% | +0.5 (-3.0 to +4.0) |
+| Mono-Green Landfall | 53.0% | 53.0% | 0.0 (-2.0 to +2.0) |
+
+No change, as expected: the policy has never been rewarded for adding a creature, so when it plays its best move
+it rarely adds one.
+
+**Teaching it the built-in AI's combat: worse, not used** (`scripts/train_combat.py`, commit 5851804). Scry played
+2,094 mirror games across the 27 training decks in which every attack and block was the one the built-in AI
+(Hard) would make; each of those became the builder decisions that produce it (25,304 for training, 2,518 held
+out). Three epochs of cross-entropy on those, with the other decisions held to iteration 875 (KL to its policy,
+squared error to its value). On held-out games Scry's first choice matched the AI's 57.6% of the time before and
+75.8% after, and its other decisions kept the same move 94.4% of the time
+(`results/combat_2026-11-17/imitation_report.json`). Then 200 paired games per deck against Easy, iteration 875
+with the engine's list against the taught checkpoint with the builder:
+
+| Deck | 875, engine's list | Taught, built | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Green Stompy | 22.5% | 20.5% | -2.0 (-7.7 to +3.7) |
+| Starter: White Weenie | 53.5% | 38.5% | -15.0 (-21.5 to -8.5) |
+| Mono-Green Landfall | 53.0% | 52.0% | -1.0 (-7.8 to +5.8) |
+| Izzet Spellementals | 55.0% | 60.0% | +5.0 (-1.2 to +11.2) |
+
+The taught checkpoint's games were also aborted (decision or turn cap) 16 times on Green Stompy and 10 on White Weenie,
+counted as losses here; iteration 875 had none. On White Weenie it scores the same with the engine's list as with
+the builder (37.5% and 38.5%), so the loss comes from copying which creature the AI attacks or blocks with first,
+not from adding creatures. Scry's own combat choices, learned from 875 iterations of winning and losing, are
+better than the built-in AI's. The run continued from the untaught iteration 875.
+
+**The run** (commit 73a536c for the settings). Changes from the lab run:
+- The builder is on in training games and evals (`"combat": "built"` in `metrics.jsonl` and `evals.jsonl`).
+- 280 games an iteration instead of 224, 60% on the two focus decks: 168 focus games and 56 review games against
+  Hard as before, plus 56 review games against Easy (`--review-opponents Hard Easy`). A game against Hard takes
+  about six times as long as one against Easy and Scry scores about the same against both. Only the games against
+  Hard count in the review win rate; the others are in `practice_win_rate`.
+- The creature decks went to the front of the curriculum queue, the weakest first (Green Stompy, White Weenie,
+  Pauper: Elves, Pauper: White Aggro, Azorius Flyers, Red Deck Wins, Boros Dragons, Legacy: Eldrazi, Abzan
+  Greasefang, Modern: Affinity). Modern: Esper Blink and Vintage: Sphere Shops, in focus at 875, went back to the
+  queue at their levels.
+
+It started at 01:03 on 11-17 to run until 06:00, and stopped at 04:41 at iteration 906 when Windows Update
+restarted the PC (KB5132061; the PC's active hours are 08:00-02:00, so restarts are allowed for most of the
+night). Only the iteration in progress was lost. 31 iterations, 8,671 training games (9 failed), 4.4 minutes per
+iteration; each 300-game Hard eval took about 38 minutes on top. Logs: `results/combat_2026-11-17/`.
+
+| Iterations | Green Stompy vs Easy | White Weenie vs Medium | Review vs Hard | Add decisions that added a creature |
+|---|---|---|---|---|
+| 876-885 | 33.4% | 48.9% | 48.8% | 57% (1,411 of 2,468) |
+| 886-895 | 45.4% | 46.7% | 55.2% | 67% (2,152 of 3,213) |
+| 896-906 | 49.5% | 50.2% | 52.6% | 61% (2,436 of 3,991) |
+
+Over all 31: review games against Hard 52.2% (1,729 games; 50.0% over 836-875), practice games against Easy 66.3%
+(1,734 games), value Brier 0.166 (0.173 over 836-875).
+
+Hard evals (100 games per deck, about ±10 points, built combat):
+
+| Iteration | 880 | 900 | Mean 700-860 |
+|---|---|---|---|
+| Mono-Green (held out) | 46% | 49% | 41.2% |
+| Azorius (held out) | 76% | 73.5% | 79.7% |
+| Izzet (trained) | 42% | 44% | 37.3% |
+
+**Before and after**, 200 games per deck against Easy on the same deals (greedy): iteration 875 with the engine's
+list against iteration 906 with the builder.
+
+| Deck | 875, engine's list | 906, built | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Green Stompy (in focus) | 22.5% | 46.5% | +24.0 (+17.7 to +30.3) |
+| Starter: White Weenie (in focus) | 53.5% | 57.5% | +4.0 (-3.2 to +11.2) |
+| Mono-Green Landfall (held out) | 53.0% | 51.0% | -2.0 (-8.9 to +4.9) |
+| Izzet Spellementals | 55.0% | 54.0% | -1.0 (-7.8 to +5.8) |
+| Azorius Control (held out) | 73.9% | 77.8% | +3.6 (-4.2 to +11.3) |
+
+And iteration 906 against itself, with and without the builder:
+
+| Deck | 906, engine's list | 906, built | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Green Stompy | 44.0% | 46.5% | +2.5 (-0.7 to +5.7) |
+| Starter: White Weenie | 58.0% | 57.5% | -0.5 (-2.2 to +1.2) |
+| Mono-Green Landfall | 49.0% | 51.0% | +2.0 (-0.4 to +4.4) |
+
+- **Green Stompy doubled, 22.5% to 46.5%.** In the lab run it spent 40 iterations in focus and was set aside at
+  37% (training games, which sample moves; 49.5% on the same measure now).
+- **Most of that gain is from the training, not from building declarations at play time**: iteration 906 limited
+  to the engine's list still wins 44.0%. Whether training with the builder is what let Scry learn the deck this
+  time, or 31 more focus iterations would have done it anyway, these numbers can't say. The test is the same 31
+  iterations from 875 with `--engine-combat`.
+- **Nothing else moved.** White Weenie, the eval decks and the review games against Hard are within noise of
+  before. 31 iterations is short; the lab run's 193 moved the eval decks by less than their noise too.
+- The paired games against Hard on the eval decks, planned for after 06:00, weren't run.
+
+The game files are in `results/combat_2026-11-17/`. In them `latest.pt` is iteration 875 in
+`875_engine_vs_built.jsonl` and iteration 906 in the two `906` files.
+
+**Found and not changed:**
+- An iteration takes as long as its longest game (90-504 s of a 150-516 s iteration), with most workers idle
+  towards the end.
+- An attack on a player is written `{"type":"Player","data":0}`, and `features._walk` reads that 0 as object id 0,
+  so the action is encoded as pointing at whichever object has that id.
+- Search (`mtgrl/search.py`) still chooses from the engine's list only; it doesn't use the builder.
+- The desktop's compiled engine is from before `Game.search_world`, so search and its two tests don't run here
+  until the bindings are rebuilt (`scripts/build_engine.sh`). The other 37 tests pass.
+
+**Next.**
+1. Continue the run through the creature-deck queue, with Windows Update paused or the active hours moved to
+   cover the night.
+2. The control: iterations 875-906 again with `--engine-combat`, then the same paired games, to separate the
+   builder from the extra focus time.
+3. The paired comparison against Hard on the eval decks (`scripts/compare_combat.py --opponent Hard`, iteration
+   875 with `engine` against the latest with `built`). Iteration 875 is `checkpoints/multi5/latest.pt.gz` at
+   commit 4eb215b.
+4. Give search the builder, then the expert-iteration plan from 10-28.

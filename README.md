@@ -158,7 +158,20 @@ python scripts/play_games.py --games 10 --p0 VeryEasy --p1 Medium --deck0 "Mono-
 **What it sees.** `Game.encode(player)` (Rust) gives 17 global numbers (life totals, hand and library sizes, ...),
 the phase, and one 25-number row per visible object (tapped, power, toughness, counters, zone, controller, ...).
 Visible means the public zones plus the player's own hand: never either library or the opponent's hand, whose
-sizes are only counts.
+sizes are only counts. `mtgrl/features.py` adds a 26th number per object: how many blockers Scry has already
+picked for that attacker while it is building a block (below).
+
+**Attacks and blocks.** The engine's list of legal actions is the built-in AI's candidate list, and for combat
+it is short: no creatures, each single creature, or all attackers; for blocks, one blocker on one attacker. The
+built-in AI itself isn't limited to that list (its own combat code declares any combination). So Scry builds
+its declaration one creature at a time (`build_declaration` in `mtgrl/play.py`): after it picks a single
+creature it is asked again, "stop" or one more creature, with the creatures picked so far marked in what it
+sees, until it stops. The result goes to the engine as one declaration (`Game.apply_json`), which checks that
+it is legal. Each step is an ordinary decision for PPO, which is how Scry learns when to add a creature.
+`--engine-combat` (`train_rl.py`) and `build_combat=False` (`play_vs_engine`) give the old behavior.
+`scripts/train_combat.py` can instead teach a checkpoint the built-in AI's attacks and blocks by imitation; that
+made Scry worse (HISTORY, 2026-11-17) and the run doesn't use it.
+`scripts/compare_combat.py` plays the same deals with and without the builder, or with one checkpoint for each.
 
 **Network** (`mtgrl/model.py`, 3-layer pre-norm transformer, d=128, 4 heads):
 - **Tokens:** one global token (global numbers + phase + what the engine is waiting for), plus one token per
@@ -195,6 +208,10 @@ sizes are only counts.
      with their format, e.g. `"Pioneer: Izzet Phoenix"`.
    - With `--pairing mirror`, each game is one training deck against itself.
    - `--eval-decks` adds held-out decks to the periodic evals.
+   - `--curriculum` trains two decks at a time (Design decisions, below); the multi-deck run's arguments are in
+     `scripts/multi5.args`. `--review-opponents Hard Easy` plays every other review game against Easy, which
+     takes about a sixth of the time of a game against Hard; only the games against Hard count in the review
+     win rate.
 
 ```bash
 DECKS=("Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard")
@@ -260,6 +277,7 @@ launcher with 14 workers under it.
 | Card vectors (text embedding + parsed rules) rather than card IDs | IDs only mean something for cards seen in training. Vectors let a new card borrow from similar ones, which doubled the held-out Mono-Green win rate (14% -> 31%). The ID embedding starts at zero and is dropped half the time, so the model can't lean on it. |
 | Imitation before RL | Random play wins ~7%, too rarely for PPO to start from. Copying the Easy AI starts at ~59% in the Mono-Green mirror. |
 | Reward is only the game result (+1 / −1) | The value head stays a P(win), which is what the project reports. Aborted games (loops, turn cap) count as losses so stalling can't pay. Games the engine breaks are dropped, since they're not the agent's fault. |
+| Scry builds attacks and blocks one creature at a time | The engine's action list only offers no creatures / one creature / all attackers, and a single blocker, while the built-in AI declares any combination. Until 2026-11-17 Scry could never block two attackers or attack with two of three creatures. Listing every combination doesn't scale (2^n attacks); a sequence of "one more creature, or stop" decisions does, and each step reuses the single-creature actions the network already scores. |
 | Built-in AI ladder as the opponent, promotion at ≥60% | A fixed, reproducible opponent that gets harder as the agent improves. Self-play is a later option. |
 | Deck curriculum: 2 focus decks at a time until each averages 70% vs Hard over 3 iterations; 25% of games review the rest | Training on 31 decks at once spread the games thin (~7 per deck per iteration). Focus decks get ~84 games each and climb their own Easy → Medium → Hard ladder, so a deck that never wins against Hard still gets wins to learn from; review games keep earlier decks from being forgotten; a deck not done after 40 iterations goes to the back of the queue. |
 | Mirror pairing for multi-deck RL | With random pairings the result mostly reflects which deck is favored, which Scry can't see; that run didn't learn. In mirrors only play decides the game. |

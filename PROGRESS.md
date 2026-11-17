@@ -3,27 +3,29 @@
 Where the project is now and what's next, against the 10-week plan in the proposal. The dated record of
 changes and results is [HISTORY.md](HISTORY.md); how the system works is in [README.md](README.md).
 
-## Status (2026-10-12)
+## Status (2026-11-17)
 
 **Done:**
 - Engine and Python bridge.
 - Monte Carlo baseline.
 - Scry trained by imitation + PPO in the Mono-Green mirror: 59% -> 72% vs Easy and 49% -> 67% vs Hard.
 - Card vectors, which double the win rate on a deck Scry never saw (14% -> 31% vs Easy).
+- Multi-deck PPO with a deck curriculum over 27 decks (10 done), and search on top of the network (~+9 points
+  against Easy at iteration 522).
+- Scry builds its own attacks and blocks one creature at a time; before 2026-11-17 it could only attack with
+  one creature or all of them and block with one.
 
-**Running: multi-deck PPO with the TD(λ) value target** (`runs/multi5/rl_vectors`):
-- 5 training decks in mirrors, vs Easy; evaluated on Mono-Green and Azorius (held out) and Izzet (trained).
-- Resumed from iteration 60 at 08:53 for 12 hours (until ~20:53 on 2026-10-12).
-- PID in `runs/logs/rl-multi5.pid`, log in `runs/logs/rl-multi5-long.log`.
-- Evals every 10 iterations, 150 games per deck.
-- Why: the training win rate had plateaued at ~54% and the value head was at base-rate accuracy (Brier ~0.24).
-  With the new target, Brier is ~0.18 from iteration 62 on.
-- Iteration 70 (first eval after the change): Izzet 54.7% (best so far); Mono-Green 32% and Azorius 45.5%, within
-  noise of before.
-- The untouched iteration-60 state is in `runs/multi5/rl_vectors_iter60_backup` in case the change has to be
-  reverted.
+**Stopped: the multi-deck run** (`runs/multi5/rl_vectors`, arguments in `scripts/multi5.args`) at iteration 906:
+- In focus: Starter: Green Stompy (vs Easy) and Starter: White Weenie (vs Medium); the other creature decks are
+  next in the queue.
+- The night of 11-16/17 (875 -> 906, with the builder): Green Stompy 22.5% -> 46.5% against Easy on paired
+  games; White Weenie, the eval decks and the review games against Hard unchanged within noise.
+- Windows Update restarted the PC at 04:41 and ended that run early. Before the next night, pause updates or move
+  the active hours (08:00-02:00 now) to cover it.
+- The state at 906 is in `checkpoints/multi5/` (`run_snapshot.py restore` on another machine).
 
-**Nightly:** the Task Scheduler task "mtg-rl nightly training" runs `scripts/nightly_rl.ps1` daily at 22:00:
+**Nightly:** the Task Scheduler task "mtg-rl nightly training" is disabled (runs are started by hand, see the
+last bullet). When enabled it runs `scripts/nightly_rl.ps1` daily at 22:00:
 - It resumes the multi-deck run until ~06:45, then refreshes `results/multi5_*` (plots and copies of the run's
   metrics and evals).
 - It skips the night if a run is already going or it's outside 21:00–07:00, and says why in
@@ -39,13 +41,9 @@ changes and results is [HISTORY.md](HISTORY.md); how the system works is in [REA
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                          # 19 tests
-tail -f runs/logs/rl-multi5-long.log                  # watch the multi-deck run, if it's still going
-python scripts/train_rl.py --out runs/multi5/rl_vectors --resume --hours 12 --value-target lambda --pairing mirror \
-    --decks "Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard" \
-    --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy \
-    --eval-games 150 --eval-every 10
-python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ \
+pytest tests                                          # 39 tests (the 2 search tests need rebuilt bindings here)
+python scripts/train_rl.py @scripts/multi5.args --resume --hours 12   # continue the multi-deck run
+python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --opponent Hard \
     --held-out "Mono-Green Landfall" "Azorius Control"     # refresh results/multi5_*.png
 python scripts/train_rl.py --resume --hours 8         # continue the Mono-Green run (runs/rl)
 python scripts/plot_results.py                        # refresh results/*.png from runs/rl
@@ -80,6 +78,9 @@ python scripts/plot_results.py                        # refresh results/*.png fr
    iteration on search's moves, a calibrated value, searching only uncertain decisions, pruning and tree reuse,
    better world sampling, an opponent model (HISTORY.md, 2026-10-26/28).
 6. **Hard / VeryHard** on held-out decks as the final benchmark.
+7. **Combat builder** (HISTORY.md, 2026-11-16/17): continue the run through the creature decks; rerun 875-906
+   with `--engine-combat` as the control; the paired comparison against Hard on the eval decks; give search the
+   builder.
 
 Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.
 
