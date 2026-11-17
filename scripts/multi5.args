@@ -45,3 +45,10 @@ Hard
 20
 --slow-eval-every
 20
+--games-per-iter
+280
+--focus-share
+0.6
+--review-opponents
+Hard
+Easy

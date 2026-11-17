@@ -54,3 +54,11 @@ def test_sync_follows_the_deck_list():
     cur = new_curriculum(["A", "B", "C"], {}, LADDER, CFG)
     sync(cur, ["B", "C", "D"], {}, LADDER, CFG)  # A dropped, D added
     assert [f["deck"] for f in cur["focus"]] == ["B", "C"] and cur["queue"] == ["D"]
+
+
+def test_review_games_can_rotate_opponents():
+    cfg = CurriculumConfig(review_opponents=("Hard", "Easy"))
+    cur = new_curriculum(["a", "b", "c", "d"], {}, LADDER, cfg)
+    plan = plan_games(cur, ["a", "b", "c", "d"], 40, seed=1, ladder=LADDER, cfg=cfg)
+    review = [opp for deck, opp in plan if deck in ("c", "d")]
+    assert len(review) == 10 and review.count("Hard") == 5 and review.count("Easy") == 5

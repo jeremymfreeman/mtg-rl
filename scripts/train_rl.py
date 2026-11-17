@@ -111,11 +111,15 @@ def main() -> None:
     ap.add_argument("--focus-share", type=float, default=0.75, help="curriculum: share of games for the focus decks")
     ap.add_argument("--focus-target", type=float, default=0.70,
                     help="curriculum: win rate vs Hard, averaged over 3 iterations, that finishes a focus deck")
+    ap.add_argument("--review-opponents", nargs="+", default=[], choices=LADDER,
+                    help="curriculum: opponents of the review games, in turn (default: all against the top one); "
+                         "only the games against the top opponent count in the review win rate")
     ap.add_argument("--focus-max-iters", type=int, default=40,
                     help="curriculum: iterations before an unfinished focus deck is set aside for later")
     args = ap.parse_args()
     cur_cfg = curriculum.CurriculumConfig(focus=args.focus_decks, share=args.focus_share, target=args.focus_target,
-                                          promote_at=args.promote_at, max_iters=args.focus_max_iters)
+                                          promote_at=args.promote_at, max_iters=args.focus_max_iters,
+                                          review_opponents=tuple(args.review_opponents))
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -224,7 +228,10 @@ def main() -> None:
             if args.curriculum:
                 cur = state["curriculum"]
                 focus = {f["deck"]: LADDER[f["level"]] for f in cur["focus"]}
-                review = [r for r in results if r.decks[0] not in focus]
+                # Review games against the top opponent are the ones that count (the review win rate, each
+                # deck's recent rate); those against quicker opponents (--review-opponents) are extra practice.
+                practice = [r for r in results if r.decks[0] not in focus and r.opponent != LADDER[-1]]
+                review = [r for r in results if r.decks[0] not in focus and r.opponent == LADDER[-1]]
                 for d in {r.decks[0] for r in review}:
                     rate = float(np.mean([r.outcome for r in review if r.decks[0] == d]))
                     recent[d] = round(rate if d not in recent else 0.7 * recent[d] + 0.3 * rate, 3)
@@ -234,7 +241,9 @@ def main() -> None:
                                       "win_rate": round(w / g, 3) if g else None}
                                      for d, (w, g) in per_focus.items()],
                            "review_games": len(review),
-                           "review_win_rate": round(sum(r.outcome for r in review) / len(review), 4) if review else None}
+                           "review_win_rate": round(sum(r.outcome for r in review) / len(review), 4) if review else None,
+                           "practice_games": len(practice),
+                           "practice_win_rate": round(sum(r.outcome for r in practice) / len(practice), 4) if practice else None}
                 events = curriculum.update(cur, per_focus, it, recent, LADDER, cur_cfg)
                 cur_row |= {"done": len(cur["done"]), "queue": len(cur["queue"]), "events": events}
             state["recent"] = (state["recent"] + [win_rate])[-3:]

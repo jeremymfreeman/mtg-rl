@@ -26,6 +26,9 @@ class CurriculumConfig:
     promote_at: float = 0.6  # win rate that moves a focus deck up one opponent level
     promote_window: int = 2
     max_iters: int = 40      # iterations a deck gets before it is set aside
+    # Opponents of the review games, in turn (empty: all against the top opponent). Games against the lower
+    # levels are several times quicker, so e.g. ("Hard", "Easy") nearly halves the time the review games take.
+    review_opponents: tuple = ()
 
 
 def start_level(recent_top_rate: float | None, ladder: list[str]) -> int:
@@ -72,14 +75,15 @@ def sync(cur: dict, decks: list[str], recent: dict[str, float], ladder: list[str
 
 def plan_games(cur: dict, decks: list[str], n: int, seed: int, ladder: list[str], cfg: CurriculumConfig):
     """(deck, opponent) for each of this iteration's `n` games: the focus decks share `cfg.share` of them equally,
-    the rest are review games of the other decks against the top opponent."""
+    the rest are review games of the other decks against the top opponent (or `cfg.review_opponents` in turn)."""
     rng = random.Random(seed)
     top = ladder[-1]
     focus = cur["focus"]
     review = [d for d in decks if d not in {f["deck"] for f in focus}]
     n_focus = n if not review else round(n * cfg.share) if focus else 0
     games = [(focus[i % len(focus)]["deck"], ladder[focus[i % len(focus)]["level"]]) for i in range(n_focus)]
-    games += [(rng.choice(review), top) for _ in range(n - n_focus)]
+    opponents = list(cfg.review_opponents) or [top]
+    games += [(rng.choice(review), opponents[j % len(opponents)]) for j in range(n - n_focus)]
     return games
 
 
