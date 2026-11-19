@@ -7,6 +7,11 @@ of metrics/evals). Task Scheduler runs it daily at 22:00 (registered by scripts/
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 18  # from daytime to 06:45
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 20 -StopAt 20:00  # to 8 pm
     powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -MaxHours 168 -StopAt none  # until stopped
+    powershell -ExecutionPolicy Bypass -File scripts/nightly_rl.ps1 -Force -Extra scripts/multi5_search.args  # a branch
+
+-Extra names a second arguments file read after scripts/multi5.args, for a branch of the run with other settings:
+its --out is the branch's directory (seeded from the main run by hand: state.json, latest.pt, optimizer.pt,
+metrics.jsonl, evals.jsonl). results/multi5_* is only refreshed from the main run.
 
 A run ends at -StopAt (default 06:45; 'none' for no clock deadline) and is capped at -MaxHours (default 9). To stop a
 run early, end the training process tree (taskkill /T /F /PID <pid in runs/logs/rl-multi5.pid>): the run resumes from
@@ -16,7 +21,7 @@ the night.
 Skips (and says why in runs/logs/nightly.log) if a run is already going or it's outside the overnight window.
 Training output goes to runs/logs/rl-multi5-<date>-<time>.log / .err; the PID is in runs/logs/rl-multi5.pid.
 #>
-param([switch]$DryRun, [switch]$Force, [double]$MaxHours = 9.0, [string]$StopAt = '06:45')
+param([switch]$DryRun, [switch]$Force, [double]$MaxHours = 9.0, [string]$StopAt = '06:45', [string]$Extra = '')
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
@@ -24,7 +29,13 @@ Set-Location $repo
 $python = Join-Path $repo '.venv\Scripts\python.exe'
 $logDir = Join-Path $repo 'runs\logs'
 $pidFile = Join-Path $logDir 'rl-multi5.pid'
-$runDir = 'runs/multi5/rl_vectors'  # --out in scripts/multi5.args
+$mainDir = 'runs/multi5/rl_vectors'  # --out in scripts/multi5.args
+$runDir = $mainDir
+if ($Extra) {
+    $lines = @(Get-Content $Extra)
+    $at = [array]::IndexOf($lines, '--out')
+    if ($at -ge 0) { $runDir = $lines[$at + 1] }
+}
 # The run's arguments are in scripts/multi5.args (one per line), so any OS can start it the same way. Its
 # training decks are in curriculum order: the run trains two at a time until each wins ~70% against Hard
 # (mtgrl/curriculum.py). The 5 Standard decks first, then 22 decks from phase-rs's other feeds, each group
@@ -68,7 +79,7 @@ if ($hours -lt 0.5) {
 }
 
 $hoursArg = ([math]::Round($hours, 2)).ToString([Globalization.CultureInfo]::InvariantCulture)
-$trainArgs = "scripts/train_rl.py @scripts/multi5.args --resume --hours $hoursArg"
+$trainArgs = "scripts/train_rl.py @scripts/multi5.args $(if ($Extra) { "@$Extra " })--resume --hours $hoursArg"
 $stamp = Get-Date -Format 'yyyyMMdd-HHmm'  # a manual start and the 22:00 run can share a date
 $out = Join-Path $logDir "rl-multi5-$stamp.log"
 $err = Join-Path $logDir "rl-multi5-$stamp.err"
@@ -78,7 +89,7 @@ if ($DryRun) {
 }
 
 $startIter = (Get-Content "$runDir/state.json" -Raw | ConvertFrom-Json).iteration
-Say "start: iteration $startIter, $hoursArg h, log $out"
+Say "start: $runDir, iteration $startIter, $hoursArg h, log $out"
 $p = Start-Process -FilePath $python -ArgumentList $trainArgs -WorkingDirectory $repo -WindowStyle Hidden -PassThru `
     -RedirectStandardOutput $out -RedirectStandardError $err
 $null = $p.Handle  # keep a handle so ExitCode is available after the process exits
@@ -87,6 +98,10 @@ $p.WaitForExit()
 $endIter = (Get-Content "$runDir/state.json" -Raw | ConvertFrom-Json).iteration
 Say "training exited with code $($p.ExitCode): iterations $startIter -> $endIter"
 
+if ($runDir -ne $mainDir) {
+    Say "results/multi5_* not refreshed: $runDir is a branch of the run"
+    exit 0
+}
 # Refresh the committed copies of this run's numbers and its plots (left uncommitted for review).
 Copy-Item "$runDir/metrics.jsonl" 'results/multi5_rl_vectors_metrics.jsonl'
 Copy-Item "$runDir/evals.jsonl" 'results/multi5_rl_vectors_evals.jsonl'

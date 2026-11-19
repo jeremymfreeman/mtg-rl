@@ -12,6 +12,10 @@ review the other decks against Hard. --decks gives the order.
     python scripts/train_rl.py --out runs/rl --resume --hours 6
     python scripts/train_rl.py @scripts/multi5.args --resume --hours 24   # the multi-deck run; @file: one arg per line
 
+With --search-games N, each iteration also plays N games with search on top of the network (mtgrl/search.py,
+settings in --search), and the policy is trained towards search's choice at every decision that was searched
+(mtgrl/ppo.py). Those games follow the same deck plan but don't count in the win rates or the curriculum.
+
 Writes runs/rl/latest.pt, checkpoints, metrics.jsonl (one line per iteration) and evals.jsonl.
 """
 
@@ -114,6 +118,16 @@ def main() -> None:
     ap.add_argument("--review-opponents", nargs="+", default=[], choices=LADDER,
                     help="curriculum: opponents of the review games, in turn (default: all against the top one); "
                          "only the games against the top opponent count in the review win rate")
+    ap.add_argument("--search-games", type=int, default=0,
+                    help="games per iteration played with search, on top of --games-per-iter, to learn its choices from")
+    ap.add_argument("--search", nargs="*", default=[], metavar="SETTING=VALUE",
+                    help="settings of those games' search (mtgrl.search.SearchConfig), e.g. gate=0.9 turn_max=40")
+    ap.add_argument("--search-opponent", default="Easy", choices=LADDER,
+                    help="built-in AI those games are played against (the quicker levels leave more time to search)")
+    ap.add_argument("--search-timeout", type=float, default=2400, help="seconds before a search game counts as hung")
+    ap.add_argument("--search-coef", type=float, default=1.0,
+                    help="weight of a searched decision's loss (cross-entropy to search's visit counts) next to a "
+                         "sampled decision's PPO loss")
     ap.add_argument("--focus-max-iters", type=int, default=40,
                     help="curriculum: iterations before an unfinished focus deck is set aside for later")
     args = ap.parse_args()
@@ -137,7 +151,14 @@ def main() -> None:
         shutil.copy(latest, out / "iter_0000.pt")
         write_state(state_path, state)
     model.eval()
-    cfg = PPOConfig(lr=args.lr, value_target=args.value_target)
+    cfg = PPOConfig(lr=args.lr, value_target=args.value_target, search_coef=args.search_coef)
+    search_settings = {}
+    for word in args.search:
+        key, _, value = word.partition("=")
+        try:
+            search_settings[key] = json.loads(value)
+        except json.JSONDecodeError:
+            search_settings[key] = value
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=0.0)
     if args.resume and (out / "optimizer.pt").exists():
         opt.load_state_dict(torch.load(out / "optimizer.pt", map_location=device))
@@ -191,13 +212,30 @@ def main() -> None:
                           "decks": deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")}
                          for i in range(args.games_per_iter)]
             state["seed"] += args.games_per_iter
+            if args.search_games:
+                # Search games: the same mix of decks (the curriculum's plan, or the pairing), greedy by visits.
+                if args.curriculum:
+                    decks = [[d, d] for d, _ in curriculum.plan_games(state["curriculum"], args.decks, args.search_games,
+                                                                      state["seed"], LADDER, cur_cfg)]
+                else:
+                    decks = [deck_pair(state["seed"] + i, args.decks, args.pairing == "mirror")
+                             for i in range(args.search_games)]
+                tasks += [{"agent": "search", "checkpoint": str(latest), "seed": state["seed"] + i, "seat": i % 2,
+                           "opponent": args.search_opponent, "keep_steps": True, "decks": pair, "build_combat": build,
+                           "search": search_settings, "timeout": args.search_timeout}
+                          for i, pair in enumerate(decks)]
+                state["seed"] += args.search_games
             # Longest first: an iteration waits for its slowest game, so start the decks with long games (by
             # their running average; decks not timed yet count as long) before the quick ones.
             pace = state.setdefault("deck_seconds", {})
-            tasks.sort(key=lambda t: -pace.get(t["decks"][0], float("inf")))
-            played = run_tasks(pool, vs_engine, tasks,
-                               min(args.game_timeout, max(game_timeout(t["opponent"]) for t in tasks)))
-            results = [r for r in played if r is not None and not r.engine_error]
+            tasks.sort(key=lambda t: (t["agent"] != "search", -pace.get(t["decks"][0], float("inf"))))  # search games first
+            timeout = min(args.game_timeout, max(game_timeout(t["opponent"]) for t in tasks))
+            played = run_tasks(pool, vs_engine, tasks, timeout)
+            finished = [r for r in played if r is not None and not r.engine_error]
+            # Games played with search are only learned from: the win rates, the curriculum and the timings below
+            # are about the network's own games.
+            searched = [r for r in finished if r.agent == "search"]
+            results = [r for r in finished if r.agent != "search"]
             hung = [t["decks"][0] for t, r in zip(tasks, played) if r is None]
             errors = [r.decks[0] for r in played if r is not None and r.engine_error]
             t_play = time.time() - t0
@@ -211,7 +249,16 @@ def main() -> None:
             asked = [s.action > 0 for r in results for s in r.steps if s.decision.meta.get("adding")]
             preds = [s.value for r in results for s in r.steps]
             outs = [r.outcome for r in results for s in r.steps]
-            stats = update(model, opt, results, cfg, device)
+            stats = update(model, opt, finished, cfg, device)
+            if args.search_games:
+                looked = [s.search for r in searched for s in r.steps if s.search]
+                stats["search"] = {"games": len(searched), "settings": search_settings, "opponent": args.search_opponent,
+                                   "coef": args.search_coef,
+                                   "win_rate": round(float(np.mean([r.outcome for r in searched])), 4) if searched else None,
+                                   "decisions": sum(len(r.steps) for r in searched), "searched": len(looked),
+                                   "changed": int(sum(not s["net_choice"] for s in looked)),
+                                   "sims_mean": round(float(np.mean([s["sims"] for s in looked])), 1) if looked else None,
+                                   "game_s_mean": round(float(np.mean([r.seconds for r in searched])), 1) if searched else None}
             state["iteration"] += 1
             it = state["iteration"]
 
@@ -223,7 +270,7 @@ def main() -> None:
             if it % 10 == 0:
                 shutil.copy(latest, out / f"iter_{it:04d}.pt")
 
-            win_rate = wins / len(results)
+            win_rate = wins / max(1, len(results))
             cur_row, events = None, []
             if args.curriculum:
                 cur = state["curriculum"]
@@ -258,7 +305,7 @@ def main() -> None:
             write_state(state_path, state)
 
             row = {"iteration": it, "opponent": opponent, "games": len(results),
-                   "failed": len(played) - len(results), "win_rate": win_rate, "pool": len(args.decks),
+                   "failed": len(played) - len(finished), "win_rate": win_rate, "pool": len(args.decks),
                    "by_deck": {d: round(float(np.mean([r.outcome for r in results if r.decks[r.agent_seat] == d])), 3)
                                for d in sorted({r.decks[r.agent_seat] for r in results if r.decks})},
                    "aborted": sum(r.aborted for r in results),

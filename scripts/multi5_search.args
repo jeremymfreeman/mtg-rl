@@ -1,0 +1,15 @@
+--out
+runs/multi5/rl_search
+--search-games
+28
+--search-opponent
+Easy
+--search
+sims_per_action=32
+min_sims=32
+turn_base=10
+turn_step=4
+turn_max=40
+decision_max=15
+gate=0.6
+opponent=Easy

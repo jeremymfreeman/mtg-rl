@@ -72,6 +72,67 @@ def test_search_policy_picks_a_legal_move(midgame):
     idx, step = policy(game, seat, {0})
     assert idx != 0 and 0 < idx < game.num_legal_actions()
     assert 0 < step.search["sims"] <= 16 and 0.0 <= step.value <= 1.0
+    # The step can be learned from: the decision as the network saw it, and the visits of each of its options.
+    visits = step.search["visits"]
+    assert len(visits) == step.decision.num_actions and visits[0] == 0 and sum(visits) == step.search["sims"]
+    assert step.decision.meta["banned"] == [0]
+
+
+def test_search_gate_and_opponent_model(midgame):
+    from mtgrl.search import SearchConfig, search_policy
+
+    game = midgame.copy()
+    while game.num_legal_actions() < 2 and not game.is_terminal():
+        game.run_ai([game.acting_player()], "VeryEasy", max_actions=1)
+    seat, before = game.acting_player(), game.state_json()
+    model = Scry(ModelConfig(card_features="hash")).eval()
+    # gate=0: the network's first choice always passes it, so nothing is searched.
+    idx, step = search_policy(model, SearchConfig(gate=0.0), random.Random(0))(game, seat, set())
+    assert step.search is None and step.decision is not None and 0 <= idx < game.num_legal_actions()
+    # The built-in AI plays the opponent inside the simulations; the real game is left untouched.
+    policy = search_policy(model, SearchConfig(min_sims=12, max_sims=12, opponent="VeryEasy"), random.Random(0))
+    idx, step = policy(game, seat, set())
+    assert 0 < step.search["sims"] <= 12 and 0 <= idx < game.num_legal_actions()
+    assert game.state_json() == before
+    # With a temperature the move is sampled among the visited ones.
+    policy = search_policy(model, SearchConfig(min_sims=12, max_sims=12, temperature=1.0), random.Random(0))
+    idx, step = policy(game, seat, set())
+    assert step.search["visits"][idx] > 0
+
+
+def test_search_builds_declarations():
+    """A "stop or add this creature" step is searched as a choice between whole declarations, and a game played
+    with search (building its attacks and blocks) runs to the end."""
+    from mtgrl.play import DECLARATIONS, build_declaration, deck_game
+    from mtgrl.search import SearchConfig, search_policy
+
+    deck = "Starter: Green Stompy"
+    cfg = SearchConfig(sims_per_action=2, min_sims=6, max_sims=6, opponent="VeryEasy")
+    policy = search_policy(Scry().eval(), cfg, random.Random(0))
+    rng = random.Random(3)
+    game = deck_game(0, deck, deck)
+    for _ in range(4000):  # random play until an attack with a choice of two or more creatures
+        actions = game.legal_actions()
+        if game.waiting_for() == "DeclareAttackers":
+            singles = [i for i, a in enumerate(actions) if len(json.loads(a)["data"]["attacks"]) == 1]
+            if len(singles) > 1:
+                break
+        try:
+            game.apply(rng.randrange(len(actions)))
+        except ValueError:
+            pass
+    declaration, steps = build_declaration(game, policy, game.acting_player(), actions, singles[0])
+    first = steps[0]
+    assert first.search["adding"] and first.search["kind"] == "DeclareAttackers" and first.search["sims"] > 0
+    assert len(first.search["visits"]) == first.decision.num_actions == len(singles)  # stop + the other creatures
+    assert first.decision.meta["adding"] == "DeclareAttackers"
+    if declaration is not None:  # creatures were added: the engine accepts the combined attack
+        world = game.copy()
+        world.apply_json(declaration)
+        assert len(json.loads(world.state_json())["combat"]["attackers"]) == len(json.loads(declaration)["data"]["attacks"])
+
+    result = play_vs_engine(deck_game(1, deck, deck), policy, 1, "VeryEasy")
+    assert result.steps and all(s.decision is not None for s in result.steps)
 
 
 @pytest.mark.parametrize("card_features", ["hash", "vectors"])
@@ -137,6 +198,38 @@ def test_untrained_net_plays_a_full_game():
     model = Scry().eval()
     result = play_vs_engine(mirror_game(13), net_policy(model, rng=random.Random(0)), 0, "VeryEasy")
     assert result.winner in (0, 1) and not result.aborted and result.steps
+
+
+def test_update_learns_search_choices_from_search_games():
+    """A game played with search trains the policy towards the search's visit counts at searched decisions, and
+    gets no policy-gradient term; a game sampled from the policy is used as before."""
+    from mtgrl.ppo import PPOConfig, search_target, update
+    from mtgrl.search import SearchConfig, search_policy
+
+    torch.manual_seed(0)  # an untrained network: fix its weights so the games are the same every run
+    model = Scry().eval()
+    sampled = play_vs_engine(mirror_game(13), net_policy(model, rng=random.Random(0)), 0, "VeryEasy")
+    policy = search_policy(model, SearchConfig(sims_per_action=2, min_sims=4, max_sims=8), random.Random(0))
+    searched = play_vs_engine(mirror_game(14), policy, 0, "VeryEasy")
+    searched.agent = "search"
+    targets = [search_target(s) for s in searched.steps]
+    looked = [t for t in targets if t is not None]
+    assert looked and all(abs(t.sum() - 1) < 1e-5 for t in looked)
+    assert all(len(t) == s.decision.num_actions for s, t in zip(searched.steps, targets) if t is not None)
+
+    def distance():  # cross-entropy from the search's visit counts to the policy, over the searched decisions
+        with torch.no_grad():
+            return np.mean([-(torch.from_numpy(t) * torch.log_softmax(model(collate([s.decision]))[0][0][:len(t)], -1)).sum().item()
+                            for s, t in zip(searched.steps, targets) if t is not None])
+
+    before = distance()
+    opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    stats = update(model, opt, [sampled, searched], PPOConfig(epochs=6, minibatch=64), "cpu")
+    assert stats["search_decisions"] == len(looked) and np.isfinite(stats["search_loss"])
+    assert stats["decisions"] == len(sampled.steps) + len(searched.steps)
+    assert distance() < before  # the policy moved towards the search's choices
+    only_sampled = update(model, opt, [sampled], PPOConfig(epochs=1), "cpu")
+    assert "search_loss" not in only_sampled
 
 
 class CancelLoopGame:
@@ -313,6 +406,7 @@ def test_net_builds_combat_in_a_full_game():
     from mtgrl.features import PICKED_BLOCKERS
     from mtgrl.play import deck_game
 
+    torch.manual_seed(5)  # an untrained network: weights with which it does pick a second blocker in these games
     model = Scry().eval()
     deck = "Starter: Green Stompy"
     picked = 0

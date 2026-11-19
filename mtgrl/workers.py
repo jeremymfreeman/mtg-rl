@@ -152,8 +152,8 @@ def _start_memory_guard(limit_gb: float) -> None:
 
 def iter_tasks(pool: ProcessPool, fn, tasks: list[dict], timeout: float = 900):
     """Yield (task index, result) as games finish. The result is None if the game ran past `timeout` seconds
-    (its worker is killed and replaced) or the worker died."""
-    futures = {pool.schedule(fn, args=[task], timeout=timeout): i for i, task in enumerate(tasks)}
+    (its worker is killed and replaced) or the worker died. A task's own "timeout" replaces `timeout` for it."""
+    futures = {pool.schedule(fn, args=[task], timeout=task.get("timeout", timeout)): i for i, task in enumerate(tasks)}
     for future in as_completed(futures):
         i = futures[future]
         try:
@@ -200,6 +200,7 @@ def vs_engine(task: dict):
                             task.get("build_combat", True))
     result.decks = task.get("decks")
     result.seconds = time.time() - start
+    result.agent = kind
     if not task.get("keep_steps", False):
         for s in result.steps:  # keep predicted values (for calibration), drop the model inputs
             s.decision = None
