@@ -60,6 +60,11 @@ def main() -> None:
     ap.add_argument("--card-features", choices=["vectors", "hash"], default="vectors",
                     help="vectors: cards described by data/card_vectors.npz; hash: one learned embedding per name")
     ap.add_argument("--id-dropout", type=float, default=0.5)
+    ap.add_argument("--d-model", type=int, default=128, help="network width")
+    ap.add_argument("--layers", type=int, default=3)
+    ap.add_argument("--heads", type=int, default=4)
+    ap.add_argument("--ff", type=int, default=256, help="feed-forward width inside each layer")
+    ap.add_argument("--dropout", type=float, default=0.0)
     args = ap.parse_args()
 
     rng = random.Random(0)
@@ -82,7 +87,11 @@ def main() -> None:
     print(f"{len(train)} train / {len(val)} val decisions", flush=True)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = Scry(ModelConfig(card_features=args.card_features, id_dropout=args.id_dropout)).to(device)
+    model = Scry(ModelConfig(d_model=args.d_model, layers=args.layers, heads=args.heads, ff=args.ff,
+                             dropout=args.dropout, card_features=args.card_features,
+                             id_dropout=args.id_dropout)).to(device)
+    print(f"{sum(p.numel() for p in model.parameters()):,} parameters "
+          f"({sum(p.numel() for p in model.encoder.parameters()):,} in the transformer)", flush=True)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     steps = args.epochs * ((len(train) + args.batch - 1) // args.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=args.lr, total_steps=steps, pct_start=0.05)
