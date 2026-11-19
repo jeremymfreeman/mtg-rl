@@ -1,0 +1,59 @@
+-- 50 of 450 games, 6 min
+Mono-Green Landfall | net: 58.1% (n=43)
+Izzet Spellementals | net: 28.6% (n=7)
+-- 100 of 450 games, 8 min
+Mono-Green Landfall | net: 58.3% (n=48)
+Izzet Spellementals | net: 60.0% (n=50)
+Azorius Control | net: 100.0% (n=2)
+-- 150 of 450 games, 17 min
+Mono-Green Landfall | net: 59.2% (n=49)
+Mono-Green Landfall | hard: 0.0% (n=2), vs net -50.0% (95% CI -148.0% to +48.0%, n=2) | 3.1 min a game, 34% of decisions searched, 25 sims and 7.6 s each, changed 29% of them
+Mono-Green Landfall | self: 100.0% (n=2), vs net +50.0% (95% CI -48.0% to +148.0%, n=2) | 1.8 min a game, 36% of decisions searched, 108 sims and 7.3 s each, changed 36% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Azorius Control | net: 89.4% (n=47)
+-- 200 of 450 games, 38 min
+Mono-Green Landfall | net: 58.0% (n=50)
+Mono-Green Landfall | hard: 54.2% (n=24), vs net +4.2% (95% CI -10.2% to +18.5%, n=24) | 5.1 min a game, 41% of decisions searched, 13 sims and 8.7 s each, changed 20% of them
+Mono-Green Landfall | self: 61.5% (n=26), vs net +7.7% (95% CI -10.9% to +26.3%, n=26) | 3.9 min a game, 44% of decisions searched, 78 sims and 5.7 s each, changed 24% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Azorius Control | net: 90.0% (n=50)
+-- 250 of 450 games, 59 min
+Mono-Green Landfall | net: 58.0% (n=50)
+Mono-Green Landfall | hard: 56.5% (n=46), vs net -2.2% (95% CI -13.6% to +9.2%, n=46) | 6.0 min a game, 44% of decisions searched, 14 sims and 9.0 s each, changed 20% of them
+Mono-Green Landfall | self: 58.0% (n=50), vs net +0.0% (95% CI -12.5% to +12.5%, n=50) | 4.8 min a game, 45% of decisions searched, 77 sims and 5.5 s each, changed 22% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Izzet Spellementals | hard: 100.0% (n=1) | 1.8 min a game, 19% of decisions searched, 21 sims and 9.7 s each, changed 20% of them
+Izzet Spellementals | self: 33.3% (n=3), vs net -33.3% (95% CI -164.0% to +97.3%, n=3) | 2.0 min a game, 22% of decisions searched, 95 sims and 5.6 s each, changed 25% of them
+Azorius Control | net: 90.0% (n=50)
+-- 300 of 450 games, 69 min
+Mono-Green Landfall | net: 58.0% (n=50)
+Mono-Green Landfall | hard: 54.0% (n=50), vs net -4.0% (95% CI -15.1% to +7.1%, n=50) | 7.1 min a game, 44% of decisions searched, 14 sims and 9.8 s each, changed 21% of them
+Mono-Green Landfall | self: 58.0% (n=50), vs net +0.0% (95% CI -12.5% to +12.5%, n=50) | 4.8 min a game, 45% of decisions searched, 77 sims and 5.5 s each, changed 22% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Izzet Spellementals | hard: 64.0% (n=25), vs net +12.0% (95% CI -1.0% to +25.0%, n=25) | 3.4 min a game, 23% of decisions searched, 30 sims and 10.1 s each, changed 12% of them
+Izzet Spellementals | self: 60.0% (n=25), vs net +8.0% (95% CI -11.3% to +27.3%, n=25) | 2.2 min a game, 22% of decisions searched, 99 sims and 6.4 s each, changed 18% of them
+Azorius Control | net: 90.0% (n=50)
+killed worker 36556 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'search', 'seed': 50000024, 'seat': 0, 'opponent': 'Hard', 'sample': False, 'decks': ['Izzet Spellementals', 'Izzet Spellementals'], 'search': {'sims_per_action': 32, 'min_sims': 32, 'turn_base': 10, 'turn_step': 4, 'turn_max': 40, 'decision_max': 15, 'gate': 0.6, 'opponent': 'Hard'}, 'arm': 'hard'}
+-- 350 of 450 games, 79 min
+Mono-Green Landfall | net: 58.0% (n=50)
+Mono-Green Landfall | hard: 54.0% (n=50), vs net -4.0% (95% CI -15.1% to +7.1%, n=50) | 7.1 min a game, 44% of decisions searched, 14 sims and 9.8 s each, changed 21% of them
+Mono-Green Landfall | self: 58.0% (n=50), vs net +0.0% (95% CI -12.5% to +12.5%, n=50) | 4.8 min a game, 45% of decisions searched, 77 sims and 5.5 s each, changed 22% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Izzet Spellementals | hard: 61.2% (n=49), vs net +2.0% (95% CI -8.6% to +12.7%, n=49) | 3.2 min a game, 22% of decisions searched, 30 sims and 10.6 s each, changed 12% of them
+Izzet Spellementals | self: 64.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 2.0 min a game, 22% of decisions searched, 100 sims and 6.4 s each, changed 18% of them
+Azorius Control | net: 90.0% (n=50)
+-- 400 of 450 games, 110 min
+Mono-Green Landfall | net: 58.0% (n=50)
+Mono-Green Landfall | hard: 54.0% (n=50), vs net -4.0% (95% CI -15.1% to +7.1%, n=50) | 7.1 min a game, 44% of decisions searched, 14 sims and 9.8 s each, changed 21% of them
+Mono-Green Landfall | self: 58.0% (n=50), vs net +0.0% (95% CI -12.5% to +12.5%, n=50) | 4.8 min a game, 45% of decisions searched, 77 sims and 5.5 s each, changed 22% of them
+Izzet Spellementals | net: 60.0% (n=50)
+Izzet Spellementals | hard: 61.2% (n=49), vs net +2.0% (95% CI -8.6% to +12.7%, n=49) | 3.2 min a game, 22% of decisions searched, 30 sims and 10.6 s each, changed 12% of them
+Izzet Spellementals | self: 64.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 2.0 min a game, 22% of decisions searched, 100 sims and 6.4 s each, changed 18% of them
+Azorius Control | net: 90.0% (n=50)
+Azorius Control | hard: 95.5% (n=22), vs net +0.0% (95% CI +0.0% to +0.0%, n=22) | 7.7 min a game, 26% of decisions searched, 27 sims and 8.2 s each, changed 5% of them
+Azorius Control | self: 92.9% (n=28), vs net -3.6% (95% CI -10.6% to +3.4%, n=28) | 7.2 min a game, 31% of decisions searched, 88 sims and 5.5 s each, changed 8% of them
+killed worker 4684 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'search', 'seed': 50000029, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control'], 'search': {'sims_per_action': 32, 'min_sims': 32, 'turn_base': 10, 'turn_step': 4, 'turn_max': 40, 'decision_max': 15, 'gate': 0.6, 'opponent': 'Hard'}, 'arm': 'hard'}
+killed worker 7208 at 3.0 GB (limit 3.0 GB)
+game failed (ProcessExpired: Abnormal termination): {'agent': 'search', 'seed': 50000035, 'seat': 1, 'opponent': 'Hard', 'sample': False, 'decks': ['Azorius Control', 'Azorius Control'], 'search': {'sims_per_action': 32, 'min_sims': 32, 'turn_base': 10, 'turn_step': 4, 'turn_max': 40, 'decision_max': 15, 'gate': 0.6, 'opponent': 'Hard'}, 'arm': 'hard'}

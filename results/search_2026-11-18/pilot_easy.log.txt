@@ -1,0 +1,58 @@
+-- 50 of 450 games, 1 min
+Mono-Green Landfall | net: 58.7% (n=46)
+Izzet Spellementals | net: 100.0% (n=4)
+-- 100 of 450 games, 1 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Izzet Spellementals | net: 64.0% (n=50)
+-- 150 of 450 games, 3 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Izzet Spellementals | net: 64.0% (n=50)
+Azorius Control | net: 91.8% (n=49)
+-- 200 of 450 games, 18 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 55.6% (n=27), vs net +0.0% (95% CI -14.8% to +14.8%, n=27) | 3.4 min a game, 98% of decisions searched, 46 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 56.5% (n=23), vs net -4.3% (95% CI -23.7% to +15.1%, n=23) | 4.1 min a game, 96% of decisions searched, 27 sims and 4.0 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Azorius Control | net: 91.8% (n=49)
+-- 250 of 450 games, 32 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 56.0% (n=50), vs net +2.0% (95% CI -9.9% to +13.9%, n=50) | 3.5 min a game, 94% of decisions searched, 49 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 58.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 4.2 min a game, 91% of decisions searched, 30 sims and 4.3 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Azorius Control | net: 91.8% (n=49)
+-- 300 of 450 games, 48 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 56.0% (n=50), vs net +2.0% (95% CI -9.9% to +13.9%, n=50) | 3.5 min a game, 94% of decisions searched, 49 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 58.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 4.2 min a game, 91% of decisions searched, 30 sims and 4.3 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Izzet Spellementals | full: 73.1% (n=26), vs net +0.0% (95% CI -15.4% to +15.4%, n=26) | 3.8 min a game, 89% of decisions searched, 58 sims and 3.4 s each, changed 5% of them
+Izzet Spellementals | ai: 75.0% (n=24), vs net +0.0% (95% CI +0.0% to +0.0%, n=24) | 5.2 min a game, 87% of decisions searched, 35 sims and 4.5 s each, changed 4% of them
+Azorius Control | net: 91.8% (n=49)
+-- 350 of 450 games, 65 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 56.0% (n=50), vs net +2.0% (95% CI -9.9% to +13.9%, n=50) | 3.5 min a game, 94% of decisions searched, 49 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 58.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 4.2 min a game, 91% of decisions searched, 30 sims and 4.3 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Izzet Spellementals | full: 66.0% (n=50), vs net +2.0% (95% CI -8.5% to +12.5%, n=50) | 3.6 min a game, 88% of decisions searched, 57 sims and 3.5 s each, changed 5% of them
+Izzet Spellementals | ai: 72.0% (n=50), vs net +8.0% (95% CI +0.4% to +15.6%, n=50) | 5.0 min a game, 91% of decisions searched, 34 sims and 4.7 s each, changed 4% of them
+Azorius Control | net: 91.8% (n=49)
+-- 400 of 450 games, 99 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 56.0% (n=50), vs net +2.0% (95% CI -9.9% to +13.9%, n=50) | 3.5 min a game, 94% of decisions searched, 49 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 58.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 4.2 min a game, 91% of decisions searched, 30 sims and 4.3 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Izzet Spellementals | full: 66.0% (n=50), vs net +2.0% (95% CI -8.5% to +12.5%, n=50) | 3.6 min a game, 88% of decisions searched, 57 sims and 3.5 s each, changed 5% of them
+Izzet Spellementals | ai: 72.0% (n=50), vs net +8.0% (95% CI +0.4% to +15.6%, n=50) | 5.0 min a game, 91% of decisions searched, 34 sims and 4.7 s each, changed 4% of them
+Azorius Control | net: 91.8% (n=49)
+Azorius Control | full: 92.3% (n=26), vs net -3.8% (95% CI -17.1% to +9.4%, n=26) | 8.2 min a game, 98% of decisions searched, 47 sims and 3.1 s each, changed 4% of them
+Azorius Control | ai: 100.0% (n=24), vs net +4.3% (95% CI -4.2% to +12.9%, n=23) | 10.0 min a game, 96% of decisions searched, 27 sims and 3.6 s each, changed 3% of them
+-- 450 of 450 games, 150 min
+Mono-Green Landfall | net: 54.0% (n=50)
+Mono-Green Landfall | full: 56.0% (n=50), vs net +2.0% (95% CI -9.9% to +13.9%, n=50) | 3.5 min a game, 94% of decisions searched, 49 sims and 3.5 s each, changed 10% of them
+Mono-Green Landfall | ai: 58.0% (n=50), vs net +4.0% (95% CI -9.7% to +17.7%, n=50) | 4.2 min a game, 91% of decisions searched, 30 sims and 4.3 s each, changed 10% of them
+Izzet Spellementals | net: 64.0% (n=50)
+Izzet Spellementals | full: 66.0% (n=50), vs net +2.0% (95% CI -8.5% to +12.5%, n=50) | 3.6 min a game, 88% of decisions searched, 57 sims and 3.5 s each, changed 5% of them
+Izzet Spellementals | ai: 72.0% (n=50), vs net +8.0% (95% CI +0.4% to +15.6%, n=50) | 5.0 min a game, 91% of decisions searched, 34 sims and 4.7 s each, changed 4% of them
+Azorius Control | net: 91.8% (n=49)
+Azorius Control | full: 93.9% (n=49), vs net +2.1% (95% CI -7.1% to +11.3%, n=48) | 9.6 min a game, 95% of decisions searched, 48 sims and 2.9 s each, changed 4% of them
+Azorius Control | ai: 98.0% (n=49), vs net +6.2% (95% CI -0.7% to +13.2%, n=48) | 11.5 min a game, 96% of decisions searched, 27 sims and 3.6 s each, changed 3% of them
