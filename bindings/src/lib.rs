@@ -549,11 +549,17 @@ impl Game {
             sim.rehydrate_rng();
             sim
         })?;
-        let mut copy = self.copy();
-        copy.state = sampled;
-        copy.cached_actions = None;
-        copy.ai_rng = StdRng::seed_from_u64(seed ^ 0x5eed);
-        Ok(copy)
+        // Built field by field: `copy()` would clone the whole real state only to replace it.
+        Ok(Self {
+            state: sampled,
+            session: self.session.clone(),
+            ai_rng: StdRng::seed_from_u64(seed ^ 0x5eed),
+            seed: self.seed,
+            ai_configs: self.ai_configs.clone(),
+            cached_actions: None,
+            decks: self.decks.clone(),
+            replay: None,
+        })
     }
 
     /// Play uniformly random legal actions in place, for every seat, until the game ends. Returns the winner.

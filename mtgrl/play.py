@@ -68,6 +68,7 @@ class GameResult:
     steps: list[Step] = field(default_factory=list)
     decks: list[str] | None = None  # [seat 0 deck, seat 1 deck]
     seconds: float = 0.0  # wall-clock time of the game, set by the worker that played it
+    agent: str = "net"  # "search": the moves came from mtgrl.search, not from sampling the policy
 
     @property
     def outcome(self) -> float:
@@ -81,7 +82,8 @@ class GameResult:
 
 
 # A policy maps (game, seat, banned indices) -> (action index, Step or None). One with `builds_combat` set also
-# takes (options, marks) to choose among options other than the engine's list (see `build_declaration`).
+# takes (options, marks) to choose among options other than the engine's list (see `build_declaration`), and one
+# with `wants_moves` set takes a sixth argument: the action each option stands for (mtgrl.search).
 Policy = Callable[[Game, int, set], tuple[int, Step | None]]
 
 
@@ -201,23 +203,29 @@ def build_declaration(game: Game, policy: Policy, seat: int, actions: list[str],
     singles = _single_entries(actions, key)
     if first not in singles:  # no creatures, all attackers, a forced or gang declaration: nothing to add to
         return None, []
+    def declare(picked: list[int]) -> str:
+        if len(picked) == 1:
+            return actions[picked[0]]
+        data = {key: [singles[i] for i in picked]} | ({"bands": []} if kind == "DeclareAttackers" else {})
+        return json.dumps({"type": kind, "data": data}, separators=(",", ":"))
+
     chosen, steps = [first], []
     while True:
         rest = _addable(singles, chosen)
         if not rest:
             break
         marks = _picked_marks(kind, singles, chosen)
-        pick, step = policy(game, seat, set(), [stop] + [actions[i] for i in rest], marks)
+        extra = ()
+        if getattr(policy, "wants_moves", False):  # what each option would declare: stop here, or add that one
+            extra = ([declare(chosen)] + [declare(chosen + [i]) for i in rest],)
+        pick, step = policy(game, seat, set(), [stop] + [actions[i] for i in rest], marks, *extra)
         if step is not None and step.decision is not None:
             step.decision.meta["adding"] = kind  # an "add a creature or stop" decision, for the run's statistics
         steps.append(step)
         if pick == 0:
             break
         chosen.append(rest[pick - 1])
-    if len(chosen) == 1:
-        return None, steps
-    data = {key: [singles[i] for i in chosen]} | ({"bands": []} if kind == "DeclareAttackers" else {})
-    return json.dumps({"type": kind, "data": data}, separators=(",", ":")), steps
+    return (None if len(chosen) == 1 else declare(chosen)), steps
 
 
 def _canonical(action: str, key: str) -> list[str] | None:
