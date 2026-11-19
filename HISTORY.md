@@ -833,3 +833,180 @@ The game files are in `results/combat_2026-11-17/`. In them `latest.pt` is itera
    875 with `engine` against the latest with `built`). Iteration 875 is `checkpoints/multi5/latest.pt.gz` at
    commit 4eb215b.
 4. Give search the builder, then the expert-iteration plan from 10-28.
+
+## 2026-11-17/18: a second night with the builder, a bigger network, and cheaper search
+
+**The run, 906 -> 979.** Started at 21:22 on 11-17 and ended at its deadline at 06:45: 73 iterations, 20,413
+training games (27 failed), 6.2 minutes per iteration. Same settings as the night before. Logs:
+`results/search_2026-11-18/rl-multi5.log.txt` and `.err.txt`.
+
+Curriculum: one more deck done, 11 of 27.
+- 915: Starter: Green Stompy set aside (57% against Easy) and Starter: White Weenie set aside (49% against
+  Medium); Pauper: Elves and Pauper: White Aggro into focus.
+- 932: Pauper: Elves done (70% against Hard); Starter: Azorius Flyers into focus.
+- 955: Pauper: White Aggro set aside (54% against Hard); Starter: Red Deck Wins into focus at Hard.
+- 972: Starter: Azorius Flyers set aside (58% against Medium); Boros Dragons into focus at Hard.
+- In focus at 979: Starter: Red Deck Wins and Boros Dragons, both against Hard.
+
+| Iterations | Review vs Hard |
+|---|---|
+| 907-930 | 52.4% |
+| 931-955 | 54.6% |
+| 956-979 | 56.7% |
+
+Over all 73: review games against Hard 54.6% (4,073 games; 52.2% over 876-906, 50.0% over 836-875), practice
+games against Easy 64.6% (4,082 games), value Brier 0.163. Scry added a creature in 69% of its "one more
+creature, or stop" decisions (22,157 of 32,089).
+
+Hard evals (100 games per deck, about ±10 points):
+
+| Iteration | 920 | 940 | 960 | Mean 880-960 | Mean 700-860 |
+|---|---|---|---|---|---|
+| Mono-Green (held out) | 42% | 57% | 50% | 48.8% | 41.2% |
+| Azorius (held out) | 74.2% | 82.8% | 84.8% | 78.3% | 79.7% |
+| Izzet (trained) | 40% | 46% | 58% | 46.0% | 37.3% |
+
+**Before and after on ten decks**, 200 games per deck against Easy on the same deals (greedy): iteration 875 with
+the engine's list against iteration 979 with the builder (`scripts/compare_combat.py`, games in
+`results/search_2026-11-18/875_engine_vs_979_built.jsonl`).
+
+| Deck | 875, engine's list | 979, built | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Green Stompy | 22.5% | 52.0% | +29.5 (+22.4 to +36.6) |
+| Azorius Control (held out) | 73.9% | 88.4% | +13.7 (+6.6 to +20.8) |
+| Izzet Spellementals | 55.0% | 66.0% | +11.0 (+3.7 to +18.3) |
+| Starter: Azorius Flyers | 42.5% | 51.0% | +8.5 (+1.9 to +15.1) |
+| Pauper: Elves | 69.5% | 77.5% | +8.0 (+0.9 to +15.1) |
+| Pauper: White Aggro | 76.5% | 83.0% | +6.5 (-0.7 to +13.7) |
+| Starter: White Weenie | 53.5% | 56.5% | +3.0 (-4.1 to +10.1) |
+| Starter: Red Deck Wins | 68.5% | 69.0% | +0.5 (-5.8 to +6.8) |
+| Mono-Green Landfall (held out) | 53.0% | 47.0% | -6.0 (-13.0 to +1.0) |
+| Boros Dragons | 76.4% | 62.9% | -13.5 (-21.4 to -5.7) |
+
+- **+6.2 points pooled over the ten decks (95% CI +3.9 to +8.5, 1,989 pairs) in 104 iterations.** Five decks
+  are up outside their noise and one is down.
+- **Boros Dragons lost 13.5 points.** It wasn't in focus until 972 and several of its games hit the
+  `stack.rs:109` engine panic. Not looked into yet.
+- The 100-game Hard evals above move by ±10 points from one to the next; this comparison is what shows the gain.
+  Pooled over the three eval decks they were 53.9% for 781-875 and 57.6% for 876-979.
+
+**Is the network too small?** (`scripts/train_imitation.py`, new `--d-model --layers --heads --ff --dropout`.)
+Three sizes trained from scratch on the same imitation data (the built-in AI's games on the five Standard decks,
+`runs/imitation/multi5_easy.pkl`: 298,695 decisions for training, 16,096 held out), 4 epochs each. Move
+prediction is from the last epoch; the value is from each network's best epoch, because all three start
+memorising the training games' results after the first.
+
+| Network | Parameters (in the transformer) | Predicts the AI's move | Value Brier (lower is better) |
+|---|---|---|---|
+| Scry now: 128 wide, 3 layers, 4 heads, ff 256 | 1.75M (0.40M) | 73.5% | 0.199 |
+| 256 wide, 4 layers, 8 heads, ff 1024 | 5.96M (3.16M) | 74.8% | 0.206 |
+| 256 wide, 6 layers, 8 heads, ff 1024 | 7.54M (4.74M) | 74.2% | 0.205 |
+
+Eight to twelve times the transformer buys about one point of move prediction and no better value. The value
+overfitting within two epochs at every size says the limit is the amount of data. This is imitation of the
+built-in AI on five decks, a proxy for the RL setting and not a test of it. The network stays as it is; a bigger
+one would also mean starting RL again or distilling. Results: `results/search_2026-11-18/capacity_*.json` and
+`capacity-imitation.log.txt`.
+
+**Search, made cheaper** (`mtgrl/search.py`). The search from 10-28 gained ~9 points at ~10 s a decision and
+1.5-2 minutes a turn, and still chose attacks and blocks from the engine's list. Changes:
+- **The bindings are rebuilt on the desktop** (`Game.search_world` was missing here), and `search_world` builds
+  its world directly instead of copying the game first. All 42 tests run.
+- **Attacks and blocks are built**, as the network alone does. Each "stop, or add this creature" step is searched
+  as a choice between whole declarations: the creatures picked so far against the same plus one more
+  (`build_declaration` passes the action each option stands for; the root's moves are action JSON). Inside
+  simulations declarations still come from the engine's list.
+- **`gate`**: a decision where the network gives one move at least this probability isn't searched.
+- **`opponent`**: a built-in AI level plays the opponent's seat inside simulations (`Game.run_ai`) instead of
+  Scry's policy. The opponent is then part of the world, with no tree nodes of its own.
+- **`temperature`**: sample the move by visit counts instead of taking the most visited.
+- Every step of a search game keeps the encoded decision and, when searched, the visit counts.
+
+Where the time goes (one process, positions from Izzet Spellementals games, `cProfile` on): 48 ms a simulation
+with Scry as the opponent, 50 ms with Easy, 68 ms with Hard. The engine is most of it (listing the legal actions
+~1.4 ms a call, applying one ~0.9 ms, sampling a world ~1.1 ms; the network ~1 ms a call). With 14 games at once
+a simulation takes two to three times as long.
+
+**Pilot: iteration 979 against Easy**, 50 games per deck on the same deals for the three arms
+(`scripts/compare_search.py`, games in `results/search_2026-11-18/pilot_easy.jsonl.gz`). Both search arms think
+for 10 s + 4 s per turn number, at most 40 s a turn and 15 s a decision, about a quarter of the 10-28 budget,
+with no gate.
+
+| Deck | Network | + search, Scry as the opponent | + search, Easy as the opponent |
+|---|---|---|---|
+| Mono-Green Landfall | 54.0% | 56.0% (+2.0) | 58.0% (+4.0) |
+| Izzet Spellementals | 64.0% | 66.0% (+2.0) | 72.0% (+8.0) |
+| Azorius Control | 91.8% | 93.9% (+2.1) | 98.0% (+6.2) |
+| Pooled difference (95% CI, 148 pairs) | | +2.0 (-4.1 to +8.1) | +6.1 (+0.4 to +11.8) |
+| Minutes a game | 0.2 | 3.5 / 3.6 / 9.6 | 4.2 / 5.0 / 11.5 |
+| Simulations and seconds per searched decision | | 48-57, 2.9-3.5 s | 27-34, 3.6-4.7 s |
+| Searched decisions where the move changed | | 4-10% | 3-10% |
+
+- **Knowing the opponent is worth more than simulations.** With the built-in AI playing the opponent, search
+  gained 6 points from about 30 simulations a decision (a median of 4 per option). With Scry's own policy as the
+  opponent it gained 2 from about 50, inside the noise.
+- **Search only changes moves the network is unsure of.** By the probability the network gave its first choice:
+  under 0.4, search changed 20% of the moves; 0.4-0.5, 11%; 0.5-0.6, 5%; 0.6-0.7, 1%; above 0.7, under 1%.
+  A gate of 0.6 would have searched 36-38% of the decisions, used 38-48% of the time, and kept 94-95% of the
+  changed moves.
+- By kind of decision (Easy as the opponent): library searches changed 50% of the time and trigger orders 28%
+  (often between equivalent options), mulligans 12%, discards to hand size 12%, blocks built one creature at a
+  time 11%, priority (what to cast or activate) 3.4% of 10,317.
+
+**Against Hard, with the gate**, same checkpoint, deals and thinking time, gate 0.6
+(`results/search_2026-11-18/gated_hard.jsonl.gz`). The job was stopped at 435 of 450 games when the PC ran low on
+memory, so Azorius Control has 44 and 38 search games instead of 50.
+
+| Deck | Network | + search, Scry as the opponent | + search, Hard as the opponent |
+|---|---|---|---|
+| Mono-Green Landfall | 58.0% | 58.0% (0.0) | 54.0% (-4.0) |
+| Izzet Spellementals | 60.0% | 64.0% (+4.0) | 61.2% (+2.0) |
+| Azorius Control | 90.0% | 95.5% (+6.8 on its 44 pairs) | 92.1% (0.0 on its 38 pairs) |
+| Pooled difference (95% CI) | | +3.5 (-3.6 to +10.5, 144 pairs) | -0.7 (-6.6 to +5.2, 137 pairs) |
+| Minutes a game | 2.0 / 0.3 / 2.2 | 4.8 / 2.0 / 7.5 | 7.1 / 3.2 / 9.8 |
+| Decisions searched | | 22-45% | 22-44% |
+| Simulations and seconds per searched decision | | 77-100, 5.4-6.4 s | 14-30, 7.9-10.6 s |
+| Searched decisions where the move changed | | 8-22% | 5-21% |
+
+- **The gate works as predicted**: a quarter to a half of the decisions are searched, each gets about twice the
+  simulations in the same turn budget, and search changes 8-22% of the searched moves instead of 4-10%.
+- **Hard can't be the opponent inside simulations.** With 14 games at once a simulation took 0.3-0.7 s (14
+  simulations in 9.8 s on Mono-Green), so most searches had about two simulations per option, and three workers
+  passed the 3 GB memory limit and were killed. No gain.
+- **At a quarter of the 10-28 thinking time, search's gain is small.** With Scry as the opponent, the two
+  comparisons pool to +2.7 points (95% CI -1.9 to +7.4, 292 pairs). Easy as the opponent, against Easy, is the
+  only arm outside its noise (+6.1, CI +0.4 to +11.8), one of four arms tried. The 10-28 result was ~+9 points
+  on 1,400 pairs, at about four times the time and with iteration 522, which had more to gain (Azorius Control is
+  at 90% now).
+
+**Learning from search games** (`mtgrl/ppo.py`, `scripts/train_rl.py --search-games N`, expert iteration). Each
+iteration can play N more games with search on. Their moves weren't sampled from the policy, so they get no
+PPO term; each searched decision trains the policy towards the visit counts (cross-entropy, weight
+`--search-coef`), and every decision trains the value. They are left out of the win rates and the curriculum,
+and have their own timeout (`--search-timeout`). One iteration on a copy of the run (28 ordinary games and 14
+search games against Easy, Easy as the opponent, gate 0.6): the search games took 2.3 minutes each, 208 of
+their 771 decisions were searched with 68 simulations on average, and search changed 52 of them.
+`scripts/nightly_rl.ps1 -Extra scripts/multi5_search.args` runs it as a branch (`runs/multi5/rl_search`, seeded
+from the main run's `state.json`, `latest.pt`, `optimizer.pt`, `metrics.jsonl` and `evals.jsonl`), 28 search
+games an iteration. **No training with search games has been run yet.**
+
+**Found and not changed:**
+- Hard inside simulations: very slow with all workers busy, and memory grows past 3 GB a worker (above).
+- The PC's commit charge was 38.4 of 41.2 GB during the comparisons and 31.9 GB with none of this project's
+  processes running (Chrome and the Claude app are the largest). Long jobs need some programs closed.
+- Engine panics inside sampled worlds (`stack.rs:109`) are caught and the simulation is dropped, but each one
+  prints to the log.
+- Library searches and trigger orders are "changed" by search half and a quarter of the time, mostly between
+  options that are the same card or don't matter, so they would add noise to the targets of search games.
+- Boros Dragons at 979 (above).
+
+**Next.**
+1. Continue the main run from 979 (Red Deck Wins and Boros Dragons in focus): it is what has a measured gain,
+   +6.2 points over the last 104 iterations.
+2. If search is to teach the network, it first needs a clearer edge at a cost a training night can pay. The
+   candidates: Easy as the opponent with the gate, measured on more games (one arm so far); skip the kinds of
+   decision whose changes are noise; reuse the tree within a turn; a cheaper engine step (`legal_actions` and
+   `apply` are most of a simulation).
+3. Then the branch: `-Extra scripts/multi5_search.args` for a night, against a night of the main run from the
+   same iteration, compared on the ten-deck paired games.
+4. More decks. The bigger-network test says the limit is data, and the decks in the pool are the data.

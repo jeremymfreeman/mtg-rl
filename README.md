@@ -10,8 +10,10 @@ built-in AI and on how well calibrated its win percentages are.
 **Where it stands:**
 - **Built:** a Python bridge to the engine; a Monte Carlo search baseline; and **Scry**, a policy/value transformer
   trained by imitating the built-in AI and then by PPO against it.
-- **In progress:** generalization to decks and cards Scry never trained on.
-- **Next:** search on top of the network.
+- **Built since:** search on top of the network (information-set MCTS), and training games played with search
+  whose choices the network learns from.
+- **In progress:** generalization to decks and cards Scry never trained on; whether learning from search makes
+  the network itself better.
 
 Current status is in [PROGRESS.md](PROGRESS.md). Every change, run and result, with dates, is in
 [HISTORY.md](HISTORY.md).
@@ -27,7 +29,8 @@ mtgrl/            Python package
   cards.py          card-vector table lookup
   model.py          Scry (policy/value network), batching
   play.py           game loops: network vs built-in AI, AI-vs-AI teacher games, Monte Carlo baseline
-  ppo.py            PPO update (GAE, value targets)
+  search.py         search on top of the network (information-set MCTS over sampled worlds)
+  ppo.py            PPO update (GAE, value targets), and learning search's choices from games played with search
   workers.py        process pool, per-game timeouts, subset card databases
   metrics.py        Wilson intervals, Brier / ECE calibration
   env.py, agents.py Gymnasium env and simple agents
@@ -173,6 +176,21 @@ it is legal. Each step is an ordinary decision for PPO, which is how Scry learns
 made Scry worse (HISTORY, 2026-11-17) and the run doesn't use it.
 `scripts/compare_combat.py` plays the same deals with and without the builder, or with one checkpoint for each.
 
+**Search** (`mtgrl/search.py`). Information-set MCTS with PUCT on top of the network: each simulation samples
+a world the agent can't tell from the real one (`Game.search_world`: the opponent's hand and library resampled
+from their decklist, the agent's own library reshuffled), the policy gives the priors and the value scores the
+leaves; the move with the most visits is played. Settings are `SearchConfig` fields:
+- the thinking time (`turn_base` + `turn_step` per turn number, at most `turn_max` a turn and `decision_max` a
+  decision) and the simulations per option (`sims_per_action`, `min_sims`);
+- `gate`: a decision where the network already gives one move at least this probability is played unsearched
+  (search almost never changes those);
+- `opponent`: a built-in AI level that plays the opponent inside simulations, instead of Scry's own policy;
+- `temperature`: sample the move by visit counts instead of taking the most visited.
+
+Attacks and blocks are built as above, each step searched as a choice between whole declarations.
+`scripts/compare_search.py` plays the same deals with the network alone and with any number of search settings,
+and keeps every searched decision's statistics; `scripts/evaluate.py --agent search` evaluates one setting.
+
 **Network** (`mtgrl/model.py`, 3-layer pre-norm transformer, d=128, 4 heads):
 - **Tokens:** one global token (global numbers + phase + what the engine is waiting for), plus one token per
   visible object (its card's embedding + its projected features).
@@ -212,6 +230,12 @@ made Scry worse (HISTORY, 2026-11-17) and the run doesn't use it.
      `scripts/multi5.args`. `--review-opponents Hard Easy` plays every other review game against Easy, which
      takes about a sixth of the time of a game against Hard; only the games against Hard count in the review
      win rate.
+4. **Learning from search** (`--search-games N`, expert iteration as in AlphaZero). Each iteration also plays N
+   games with search on (`--search SETTING=VALUE ...`, against `--search-opponent`). Their moves weren't sampled
+   from the policy, so they get no PPO term: at each searched decision the policy is trained towards search's
+   visit counts (cross-entropy, weight `--search-coef`), and every decision trains the value. These games don't
+   count in the win rates or the curriculum; their numbers are under `"search"` in `metrics.jsonl`.
+   `scripts/multi5_search.args` holds the settings of the branch that tries this (`runs/multi5/rl_search`).
 
 ```bash
 DECKS=("Izzet Spellementals" "Dimir Midrange" "Boros Dragons" "Dimir Excruciator" "Mardu Discard")
@@ -219,6 +243,7 @@ python scripts/build_card_vectors.py      # data/card_vectors.npz (already commi
 python scripts/extend_card_vectors.py     # add rows for cards in every supported deck of every feed
 python scripts/gen_imitation.py --games 3000 --difficulty Easy --decks "${DECKS[@]}" --out runs/imitation/multi5_easy.pkl
 python scripts/train_imitation.py --data runs/imitation/multi5_easy.pkl --out runs/multi5/imitation_vectors.pt
+#   other network sizes: --d-model 256 --layers 4 --heads 8 --ff 1024 (HISTORY, 2026-11-18: no better)
 python scripts/train_rl.py --init runs/multi5/imitation_vectors.pt --out runs/multi5/rl_vectors --hours 12 \
     --value-target lambda --pairing mirror --decks "${DECKS[@]}" \
     --eval-decks "Mono-Green Landfall" "Azorius Control" "Izzet Spellementals" --eval-opponents Easy \
@@ -234,6 +259,7 @@ python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none -
 **Overnight runs.** `scripts/schedule_nightly.ps1` registers a Windows Task Scheduler task that runs
 `scripts/nightly_rl.ps1` every day at 22:00. That script resumes the multi-deck run until 06:45 and then refreshes
 `results/multi5_*`. It skips if a run is already going, and `-DryRun` shows what it would do.
+`-Extra scripts/multi5_search.args` runs a branch of the run with the settings in that file added.
 `train_rl.py` saves its state after every iteration, before the evals, so a shutdown loses at most the
 iteration in progress.
 
@@ -262,8 +288,9 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (32) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
-  card vectors, and that the subset card database plays identically to the full one.
+- **Tests.** `pytest tests` (42) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
+  card vectors, the combat builder, search, learning from search games, and that the subset card database plays
+  identically to the full one.
 
 ## Design decisions
 

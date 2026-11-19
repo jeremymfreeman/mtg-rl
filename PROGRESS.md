@@ -3,26 +3,31 @@
 Where the project is now and what's next, against the 10-week plan in the proposal. The dated record of
 changes and results is [HISTORY.md](HISTORY.md); how the system works is in [README.md](README.md).
 
-## Status (2026-11-17)
+## Status (2026-11-18)
 
 **Done:**
 - Engine and Python bridge.
 - Monte Carlo baseline.
 - Scry trained by imitation + PPO in the Mono-Green mirror: 59% -> 72% vs Easy and 49% -> 67% vs Hard.
 - Card vectors, which double the win rate on a deck Scry never saw (14% -> 31% vs Easy).
-- Multi-deck PPO with a deck curriculum over 27 decks (10 done), and search on top of the network (~+9 points
-  against Easy at iteration 522).
+- Multi-deck PPO with a deck curriculum over 27 decks (11 done), and search on top of the network (~+9 points
+  against Easy at iteration 522, at 1.5-2 minutes a turn).
 - Scry builds its own attacks and blocks one creature at a time; before 2026-11-17 it could only attack with
   one creature or all of them and block with one.
+- Search with a gate, a built-in AI as the opponent in simulations, and built attacks and blocks; training
+  games played with search that the network learns from (`--search-games`). Built and tested, not trained with.
 
-**Stopped: the multi-deck run** (`runs/multi5/rl_vectors`, arguments in `scripts/multi5.args`) at iteration 906:
-- In focus: Starter: Green Stompy (vs Easy) and Starter: White Weenie (vs Medium); the other creature decks are
-  next in the queue.
-- The night of 11-16/17 (875 -> 906, with the builder): Green Stompy 22.5% -> 46.5% against Easy on paired
-  games; White Weenie, the eval decks and the review games against Hard unchanged within noise.
-- Windows Update restarted the PC at 04:41 and ended that run early. Before the next night, pause updates or move
-  the active hours (08:00-02:00 now) to cover it.
-- The state at 906 is in `checkpoints/multi5/` (`run_snapshot.py restore` on another machine).
+**Stopped: the multi-deck run** (`runs/multi5/rl_vectors`, arguments in `scripts/multi5.args`) at iteration 979:
+- In focus: Starter: Red Deck Wins and Boros Dragons, both against Hard.
+- 875 -> 979 (two nights with the builder): +6.2 points pooled over ten decks on paired games against Easy
+  (95% CI +3.9 to +8.5). Green Stompy 22.5% -> 52.0%; Boros Dragons 76.4% -> 62.9%, not looked into.
+- A network 8-12 times the size predicts the built-in AI's moves one point better and the winner no better, so
+  the network stays as it is.
+- Search at a quarter of its 10-28 thinking time: +2.7 points with Scry as the opponent (CI -1.9 to +7.4, 292
+  pairs), +6.1 against Easy with Easy as the opponent (CI +0.4 to +11.8), nothing with Hard as the opponent.
+- Before a night's run: pause Windows Update or move the active hours (08:00-02:00 now; it ended the 11-17 run
+  at 04:41), and close some programs (the PC ran low on memory during the 11-18 comparisons).
+- The state at 979 is in `checkpoints/multi5/` (`run_snapshot.py restore` on another machine).
 
 **Nightly:** the Task Scheduler task "mtg-rl nightly training" is disabled (runs are started by hand, see the
 last bullet). When enabled it runs `scripts/nightly_rl.ps1` daily at 22:00:
@@ -41,7 +46,7 @@ last bullet). When enabled it runs `scripts/nightly_rl.ps1` daily at 22:00:
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                          # 39 tests (the 2 search tests need rebuilt bindings here)
+pytest tests                                          # 42 tests
 python scripts/train_rl.py @scripts/multi5.args --resume --hours 12   # continue the multi-deck run
 python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --opponent Hard \
     --held-out "Mono-Green Landfall" "Azorius Control"     # refresh results/multi5_*.png
@@ -74,13 +79,17 @@ python scripts/plot_results.py                        # refresh results/*.png fr
 4. **Calibration after the value fix.** Re-run `scripts/calibrate.py` on the new model. Imitation could use the
    same idea: train the value on a few decisions per game, or on a TD target.
 5. **Search on top of the network:** done (`mtgrl/search.py`): +3.6 to +12.6 points against Easy with iteration
-   522, ~9 pooled, at ~1.5-2 minutes a turn. Next is making it cheaper and the network better from it: expert
-   iteration on search's moves, a calibrated value, searching only uncertain decisions, pruning and tree reuse,
-   better world sampling, an opponent model (HISTORY.md, 2026-10-26/28).
+   522, ~9 pooled, at ~1.5-2 minutes a turn. Since 2026-11-18 it searches only uncertain decisions (`gate`), can
+   use a built-in AI as the opponent, and its games can train the network (step 8). Still open: a calibrated
+   value, pruning and tree reuse, better world sampling (HISTORY.md, 2026-10-26/28).
 6. **Hard / VeryHard** on held-out decks as the final benchmark.
 7. **Combat builder** (HISTORY.md, 2026-11-16/17): continue the run through the creature decks; rerun 875-906
-   with `--engine-combat` as the control; the paired comparison against Hard on the eval decks; give search the
-   builder.
+   with `--engine-combat` as the control; the paired comparison against Hard on the eval decks.
+8. **Learning from search** (HISTORY.md, 2026-11-17/18): give search a clearer edge at a cost a night can pay
+   (Easy as the opponent with the gate on more games, skip the decision kinds whose changes are noise, tree reuse,
+   a cheaper engine step), then a night of the branch (`scripts/nightly_rl.ps1 -Force -Extra
+   scripts/multi5_search.args`) against a night of the main run from the same iteration.
+9. **Boros Dragons** lost 13.5 points between 875 and 979 on paired games; find out why.
 
 Hardware: the desktop (Ryzen 7 9800X3D, RTX 3070 Ti 8 GB, 31 GB RAM). Simulation is CPU-bound; skip Colab.
 
