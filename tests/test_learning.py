@@ -464,3 +464,57 @@ def test_combat_lessons_rebuild_the_teachers_declaration():
             if not game.run_ai([seat], "Easy", max_actions=1):
                 break
     assert all(checked.values()), checked
+
+
+def test_state_json_restores_the_same_decision(midgame):
+    # What the browser client exports is a serialized state; a game restored from one must offer the same
+    # decision, or Scry would be choosing for a different game than the one being played.
+    game = midgame.copy()
+    for _ in range(40):
+        if game.is_terminal():
+            break
+        restored = engine.Game.from_state_json(engine.load_db(), game.state_json())
+        assert restored.waiting_for() == game.waiting_for() and restored.acting_player() == game.acting_player()
+        assert restored.legal_actions() == game.legal_actions()
+        for seat in (0, 1):
+            assert restored.encode(seat) == game.encode(seat)
+        game.run_ai([game.acting_player()], "VeryEasy", max_actions=3)
+    with pytest.raises(ValueError):
+        engine.Game.from_state_json(engine.load_db(), "{}")
+
+
+def test_live_agent_plays_a_game_from_exported_states():
+    from mtgrl.live import LiveAgent
+
+    agent = LiveAgent(model=Scry(ModelConfig(card_features="hash")))
+    game, seat, decisions, built = mirror_game(5), 1, 0, 0
+    assert agent.decide(game.state_json(), 1 - game.acting_player())["status"] == "wait"
+    while not game.is_terminal() and game.turn() <= 12:
+        actor = game.acting_player()
+        if actor != seat:
+            assert game.run_ai([actor], "VeryEasy", max_actions=2000)
+            continue
+        reply = agent.decide(game.state_json(), seat)
+        if reply["status"] == "fallback":  # nothing Scry may play (every option a dead end): the AI moves
+            assert game.run_ai([actor], "VeryEasy", max_actions=1)
+            continue
+        assert reply["status"] == "ok" and reply["actor"] == seat
+        thinking = reply["thinking"]
+        assert 0.0 <= thinking["value"] <= 1.0 and thinking["final"]
+        if not thinking["forced"]:
+            options = thinking["options"]
+            assert sum(o["chosen"] for o in options) == 1 and all(o["label"] for o in options)
+            assert sum(o["p"] for o in options) <= 1.001
+            built += bool(thinking["steps"])
+        game.apply_json(json.dumps(reply["action"]))  # the move is legal in the game it was chosen for
+        decisions += 1
+    assert decisions > 20
+    # A move the browser's engine refused isn't offered again.
+    while game.num_legal_actions() < 2 and not game.is_terminal():
+        game.run_ai([game.acting_player()], "VeryEasy", max_actions=1)
+    if not game.is_terminal():
+        state, actor = game.state_json(), game.acting_player()
+        first = agent.decide(state, actor)
+        if first["status"] == "ok":
+            again = agent.decide(state, actor, rejected=[json.dumps(first["action"])])
+            assert again["status"] != "ok" or again["action"] != first["action"]
