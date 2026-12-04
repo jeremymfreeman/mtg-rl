@@ -1010,3 +1010,40 @@ games an iteration. **No training with search games has been run yet.**
 3. Then the branch: `-Extra scripts/multi5_search.args` for a night, against a night of the main run from the
    same iteration, compared on the ten-deck paired games.
 4. More decks. The bigger-network test says the limit is data, and the decks in the pool are the data.
+
+## 2026-12-04: playing against Scry in the browser
+
+No training since 11-18; the run is still at iteration 979. This is for a demo: a person plays Scry in phase-rs's
+browser interface and sees what it is thinking.
+
+**How.** The browser's engine (WebAssembly) owns the game, and Scry is a PyTorch model, so the client asks a
+local server for the AI seat's moves.
+- `Game.from_state_json` (bindings): a game restored from the state the client exports for undo and resume,
+  through the engine's own restore path (decode, reapply the printed cards, finalize). A restored game lists
+  the same legal actions and encodes the same for both seats (tested).
+- `mtgrl/live.py`, `LiveAgent.decide`: restores the state, decides as `_play_vs_engine` does (dead-end casts
+  hidden, cancelled casts not retried, attacks and blocks built one creature at a time), applies the move to a
+  copy to check it, and returns it with what it weighed. Greedy, like the evals; with a thinking time it
+  searches (gate 0.6, Scry's own policy as the opponent).
+- `scripts/play_server.py`: serves that on port 8765 and logs each decision to `runs/play/`.
+- `ui/serve.mjs`: the client's own dev server plus a plugin that rewrites three lines of its AI controller as
+  they are served, so the AI seat's proposal comes from `ui/scry-bridge.js` and is submitted as an ordinary
+  action for that seat. The submodule is not edited. The bridge draws the panel.
+- `scripts/play_scry.sh` starts both.
+
+**Checked.**
+- A whole Izzet Spellementals game and a Green Stompy game through exported states in Python (123 and 196
+  decisions; restoring a 0.4-0.6 MB state takes 40-70 ms, a decision 40-90 ms in all).
+- In the browser, an Azorius Control mirror to turn 8: mulligan, land plays, a card-name choice, an activated
+  ability and a cast all went through the browser's engine, none refused; a page reload resumed the game.
+  With 3 s of thinking one decision was searched (51 simulations, same move as the network).
+- 44 tests.
+
+**Seen.**
+- A decision both players owe (mulligans) is answered once the person has answered theirs.
+- Scry cast Day of Judgment onto an empty board at a predicted 85% to win. Against a person who never plays a
+  card its estimates run high.
+- At 1 s of search in Python, search changed a land drop to a pass (9 visits against 7): too few simulations
+  to trust. Instant is the default.
+- Not tried in the browser: blocks and multi-creature attacks (built declarations go through in Python),
+  a best-of-three's sideboarding, decks with cards outside the card-vector table.

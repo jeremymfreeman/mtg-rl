@@ -3,7 +3,7 @@
 Where the project is now and what's next, against the 10-week plan in the proposal. The dated record of
 changes and results is [HISTORY.md](HISTORY.md); how the system works is in [README.md](README.md).
 
-## Status (2026-11-18)
+## Status (2026-12-04)
 
 **Done:**
 - Engine and Python bridge.
@@ -16,6 +16,8 @@ changes and results is [HISTORY.md](HISTORY.md); how the system works is in [REA
   one creature or all of them and block with one.
 - Search with a gate, a built-in AI as the opponent in simulations, and built attacks and blocks; training
   games played with search that the network learns from (`--search-games`). Built and tested, not trained with.
+- A person can play against Scry in the browser interface, with a panel showing what it is thinking
+  (`scripts/play_scry.sh`, 2026-12-04).
 
 **Stopped: the multi-deck run** (`runs/multi5/rl_vectors`, arguments in `scripts/multi5.args`) at iteration 979:
 - In focus: Starter: Red Deck Wins and Boros Dragons, both against Hard.
@@ -46,7 +48,8 @@ last bullet). When enabled it runs `scripts/nightly_rl.ps1` daily at 22:00:
 
 ```bash
 cd /b/Repos/mtg-rl && source .venv/Scripts/activate
-pytest tests                                          # 42 tests
+pytest tests                                          # 44 tests
+scripts/play_scry.sh                                  # play against Scry at http://localhost:5173
 python scripts/train_rl.py @scripts/multi5.args --resume --hours 12   # continue the multi-deck run
 python scripts/plot_results.py --run runs/multi5/rl_vectors --calibration none --prefix multi5_ --opponent Hard \
     --held-out "Mono-Green Landfall" "Azorius Control"     # refresh results/multi5_*.png

@@ -30,11 +30,13 @@ mtgrl/            Python package
   model.py          Scry (policy/value network), batching
   play.py           game loops: network vs built-in AI, AI-vs-AI teacher games, Monte Carlo baseline
   search.py         search on top of the network (information-set MCTS over sampled worlds)
+  live.py           Scry deciding for a seat of a game the browser client is running
   ppo.py            PPO update (GAE, value targets), and learning search's choices from games played with search
   workers.py        process pool, per-game timeouts, subset card databases
   metrics.py        Wilson intervals, Brier / ECE calibration
   env.py, agents.py Gymnasium env and simple agents
 scripts/          engine build, data generation, training, evaluation, plots
+ui/               Scry in the browser client: the thinking panel and the server that injects it
 data/             card_vectors.npz (committed)
 results/          plots and the result numbers quoted in the docs (committed)
 runs/             checkpoints, logs, imitation data (gitignored)
@@ -136,6 +138,30 @@ python scripts/watch_game.py --deck "Mono-Green Landfall" --seed 2
 It writes `runs/replays/<name>.json` (the replay) and `<name>.html` (each of Scry's decisions with its P(win) and
 the runner-up moves; the "replay step" column is where to scrub to). The script checks that phase-rs's replay
 player rebuilds the same game before saving.
+
+### Playing against Scry
+
+```bash
+scripts/play_scry.sh                                            # latest multi-deck checkpoint
+scripts/play_scry.sh --checkpoint runs/multi5/rl_vectors/iter_0520.pt
+```
+
+This opens the same interface at http://localhost:5173 with Scry in the AI seat. Start a match under Play vs AI
+(pick Standard and both decks; the difficulty doesn't matter). A panel over the game log shows, for each of
+Scry's decisions, its chance to win, the options it weighed with their probabilities, and the earlier
+decisions of the game. Its controls:
+- **Opponent:** Scry or the built-in AI.
+- **Think:** Instant (the network alone, ~50 ms a decision) or 3 s / 8 s of search on decisions the network is
+  less than 60% sure of; the panel then also shows how many simulated games went through each option.
+- **Options shown / hidden:** hidden shows only the move Scry made, since its options name cards in its hand.
+
+How it works: the browser's engine (WebAssembly) owns the game. At each decision of the AI seat the client
+posts the state it keeps for undo to `scripts/play_server.py`, which restores it (`Game.from_state_json`),
+decides as in training (`mtgrl/live.py`), checks the move on a copy and returns it; the client submits it as
+that seat's action. `ui/serve.mjs` is the client's own dev server plus a plugin that rewrites three lines of
+its AI controller as they are served, so the `engine/phase` submodule isn't edited. If the server is off or
+the engine refuses Scry's move three times, the built-in AI takes that decision and the panel says so.
+Decisions are also printed and appended to `runs/play/<start time>.jsonl`.
 
 ## Playing from Python
 
@@ -288,9 +314,9 @@ launcher with 14 workers under it.
   PPO has no useful baseline.
 - **Calibration.** Brier score, expected calibration error and reliability bins of the predicted P(win) on eval
   games (`scripts/calibrate.py`). Platt scaling is fit on half the games and scored on the other half.
-- **Tests.** `pytest tests` (42) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
-  card vectors, the combat builder, search, learning from search games, and that the subset card database plays
-  identically to the full one.
+- **Tests.** `pytest tests` (44) covers the bindings, replays, hidden-information guarantees, encoder, model, PPO pieces,
+  card vectors, the combat builder, search, learning from search games, that the subset card database plays
+  identically to the full one, and that a game restored from an exported state offers the same decision.
 
 ## Design decisions
 
