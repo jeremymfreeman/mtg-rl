@@ -24,7 +24,13 @@ use engine::game::visibility::filter_state_for_viewer;
 use engine::types::actions::GameAction;
 use engine::types::card_type::CoreType;
 use engine::types::format::FormatConfig;
-use engine::types::game_state::{GameState, WaitingFor};
+use engine::game::combat::refresh_combat_declaration_waiting_for;
+use engine::game::{
+    install_card_db, rehydrate_game_from_card_db_with_finalization, CardDbRehydrationFinalization,
+};
+use engine::types::game_state::{
+    GameState, PersistedGameState, PersistedRestoreFinalization, WaitingFor,
+};
 use engine::types::identifiers::ObjectId;
 use engine::types::match_config::MatchConfig;
 use engine::types::player::PlayerId;
@@ -358,6 +364,48 @@ impl Game {
         };
         let payload = resolve_deck_list(&db.db, &list);
         Self::start(&db.db, &payload, seed, Some(list))
+    }
+
+    /// A game restored from a state exported by phase-rs's browser client (`export_game_state_json`, what the
+    /// client keeps for undo and resume), so an agent here can decide for a seat in a game the browser is
+    /// running. Follows the client's own restore path: decode, reapply the printed cards from the database,
+    /// then the engine's restore finalization. The copy has the full hidden state, like any `Game`.
+    #[staticmethod]
+    #[pyo3(signature = (db, state_json, seed = 0))]
+    fn from_state_json(db: &CardDb, state_json: &str, seed: u64) -> PyResult<Self> {
+        let card_db = db.db.clone();
+        let (state, session) = big_stack(move || -> Result<(GameState, Arc<AiSession>), String> {
+            let persisted: PersistedGameState =
+                serde_json::from_str(state_json).map_err(|e| format!("bad state JSON: {e}"))?;
+            let state = persisted
+                .prepare_for_restore(PersistedRestoreFinalization::DeferUntilRehydrated)
+                .map_err(|e| format!("state can't be restored: {e}"))?
+                .finalize_after_rehydration(|state| {
+                    rehydrate_game_from_card_db_with_finalization(
+                        state,
+                        &card_db,
+                        CardDbRehydrationFinalization::Defer,
+                    );
+                    install_card_db(state, card_db.clone());
+                    refresh_combat_declaration_waiting_for(state);
+                    state.rehydrate_rng();
+                    Ok(())
+                })
+                .map_err(|e| format!("state can't be restored: {e}"))?;
+            let session = AiSession::arc_from_game(&state);
+            Ok((state, session))
+        })?
+        .map_err(PyValueError::new_err)?;
+        Ok(Self {
+            state,
+            session,
+            ai_rng: StdRng::seed_from_u64(seed),
+            seed,
+            ai_configs: BTreeMap::new(),
+            cached_actions: None,
+            decks: None,
+            replay: None,
+        })
     }
 
     /// Seat that must submit the next decision, or None once the game is over.
