@@ -1,0 +1,112 @@
+{
+  "Azorius Control": {
+    "pairs": 192,
+    "before": 0.4322916666666667,
+    "after": 0.8802083333333334,
+    "difference": 0.4479166666666667,
+    "ci_low": 0.3638403594001612,
+    "ci_high": 0.5319929739331721,
+    "to_wins": 96,
+    "to_losses": 10
+  },
+  "Boros Dragons": {
+    "pairs": 191,
+    "before": 0.5078534031413613,
+    "after": 0.6230366492146597,
+    "difference": 0.11518324607329843,
+    "ci_low": 0.021185528993343736,
+    "ci_high": 0.20918096315325313,
+    "to_wins": 54,
+    "to_losses": 32
+  },
+  "Izzet Spellementals": {
+    "pairs": 200,
+    "before": 0.385,
+    "after": 0.66,
+    "difference": 0.275,
+    "ci_low": 0.19771910531433348,
+    "ci_high": 0.3522808946856666,
+    "to_wins": 66,
+    "to_losses": 11
+  },
+  "Mono-Green Landfall": {
+    "pairs": 200,
+    "before": 0.325,
+    "after": 0.47,
+    "difference": 0.145,
+    "ci_low": 0.06591660911690851,
+    "ci_high": 0.22408339088309148,
+    "to_wins": 49,
+    "to_losses": 20
+  },
+  "Pauper: Elves": {
+    "pairs": 200,
+    "before": 0.34,
+    "after": 0.775,
+    "difference": 0.435,
+    "ci_low": 0.35817005530387225,
+    "ci_high": 0.5118299446961277,
+    "to_wins": 93,
+    "to_losses": 6
+  },
+  "Pauper: White Aggro": {
+    "pairs": 200,
+    "before": 0.505,
+    "after": 0.83,
+    "difference": 0.325,
+    "ci_low": 0.24526025372702526,
+    "ci_high": 0.40473974627297477,
+    "to_wins": 76,
+    "to_losses": 11
+  },
+  "Starter: Azorius Flyers": {
+    "pairs": 200,
+    "before": 0.25,
+    "after": 0.51,
+    "difference": 0.26,
+    "ci_low": 0.19019698067033428,
+    "ci_high": 0.3298030193296657,
+    "to_wins": 58,
+    "to_losses": 6
+  },
+  "Starter: Green Stompy": {
+    "pairs": 200,
+    "before": 0.115,
+    "after": 0.52,
+    "difference": 0.405,
+    "ci_low": 0.33135159036879325,
+    "ci_high": 0.4786484096312068,
+    "to_wins": 85,
+    "to_losses": 4
+  },
+  "Starter: Red Deck Wins": {
+    "pairs": 200,
+    "before": 0.13,
+    "after": 0.69,
+    "difference": 0.56,
+    "ci_low": 0.488287205994184,
+    "ci_high": 0.631712794005816,
+    "to_wins": 114,
+    "to_losses": 2
+  },
+  "Starter: White Weenie": {
+    "pairs": 200,
+    "before": 0.385,
+    "after": 0.565,
+    "difference": 0.18,
+    "ci_low": 0.10294111890392585,
+    "ci_high": 0.2570588810960741,
+    "to_wins": 52,
+    "to_losses": 16
+  },
+  "All decks, pooled": {
+    "pairs": 1983,
+    "before": 0.3363590519415028,
+    "after": 0.6515380736258195,
+    "difference": 0.3151790216843167,
+    "ci_low": 0.28970302306692197,
+    "ci_high": 0.34065502030171146,
+    "to_wins": 743,
+    "to_losses": 118
+  }
+}
