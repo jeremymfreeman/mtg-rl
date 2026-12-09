@@ -1091,8 +1091,13 @@ are added together, as in the options list.
   between 30% and 75% of the moves with more than one option.
 - Six decisions posted through the client's proxy (`localhost:5173/scry/act`) to the running server.
 - 44 tests.
-- **Not checked in the browser today**: the Chrome extension wasn't connected, so the new panel line has only
-  been seen as data, not on the page.
+- In the browser: an Izzet Spellementals mirror played to turn 7 against Scry. 31 decisions, none handed to
+  the built-in AI, an attack built and accepted, the "before training" line and the count on the page. About
+  0.1 s a decision with the comparison on (median 106 ms, 90% under 165 ms).
+
+**Fixed: card pictures in the demo.** `ui/serve.mjs` proxied every path that starts with `/scry` to the move
+server, which took the client's own `/scryfall-data.json` with it, so cards were drawn as text boxes (on 12-04
+too). The proxy is now `^/scry/`.
 
 **Seen.**
 - In the three Green Stompy games, 8 of 565 states couldn't be restored (`current-turn ZoneChanged record has

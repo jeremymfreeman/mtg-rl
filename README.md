@@ -200,7 +200,7 @@ imitation model from before any reinforcement learning (`--before`, `iter_0000.p
 leaves it out), with the move it would have made, its own estimate of the chance to win, and a count of how
 many of the game's moves training changed. The grey line in the chart is that model's estimate. Its controls:
 - **Opponent:** Scry or the built-in AI.
-- **Think:** Instant (the network alone, ~50 ms a decision) or 3 s / 8 s of search on decisions the network is
+- **Think:** Instant (the network alone, ~0.1 s a decision) or 3 s / 8 s of search on decisions the network is
   less than 60% sure of; the panel then also shows how many simulated games went through each option.
 - **Options shown / hidden:** hidden shows only the move Scry made, since its options name cards in its hand.
 
