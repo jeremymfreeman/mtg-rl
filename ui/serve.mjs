@@ -90,7 +90,8 @@ const server = await vite.createServer({
   plugins: [scryPlugin()],
   server: {
     port,
-    proxy: { "/scry": { target: scry, changeOrigin: true, rewrite: (p) => p.replace(/^\/scry/, "") } },
+    // "^/scry/" and not "/scry": the client's own /scryfall-data.json (card images) starts with that too.
+    proxy: { "^/scry/": { target: scry, changeOrigin: true, rewrite: (p) => p.replace(/^\/scry/, "") } },
   },
 });
 await server.listen();
