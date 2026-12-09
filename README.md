@@ -7,16 +7,62 @@ information a real player has (no peeking at the opponent's hand or library). It
 [phase-rs](https://github.com/phase-rs/phase) rules engine and is evaluated on win rate against phase-rs's
 built-in AI and on how well calibrated its win percentages are.
 
-**Where it stands:**
-- **Built:** a Python bridge to the engine; a Monte Carlo search baseline; and **Scry**, a policy/value transformer
-  trained by imitating the built-in AI and then by PPO against it.
-- **Built since:** search on top of the network (information-set MCTS), and training games played with search
-  whose choices the network learns from.
-- **In progress:** generalization to decks and cards Scry never trained on; whether learning from search makes
-  the network itself better.
+**Where it stands (final submission, 2026-12-09):**
+- **Built:** a Python bridge to the engine; a Monte Carlo search baseline; **Scry**, a policy/value transformer
+  trained by imitating the built-in AI and then by PPO against it, with a deck curriculum over 27 decks; search
+  on top of the network (information-set MCTS); and a browser demo where a person plays against Scry and sees
+  what it is thinking.
+- **Main result:** on the same 1,983 deals over ten decks, the model from before reinforcement learning wins
+  33.6% against the built-in Easy AI and the final model (iteration 979) wins 65.2%: +31.5 points, 95% CI +29.0
+  to +34.1 ([Results](#results)).
+- **Not finished:** training the network on its own search (built and tested, never run); 16 of the 27 decks
+  haven't reached 70% against Hard; a person still beats it.
 
 Current status is in [PROGRESS.md](PROGRESS.md). Every change, run and result, with dates, is in
 [HISTORY.md](HISTORY.md).
+
+## Quick start
+
+The demo is playing against Scry in the browser. It needs the engine built, the Python bindings, the browser
+client and the model weights; the first three compile for a while (the browser client alone is about 20
+minutes the first time).
+
+```bash
+# 1. Code. From GitHub, with the engine as a submodule:
+git clone --recurse-submodules https://github.com/jeremymfreeman/mtg-rl.git && cd mtg-rl
+#    From the submission zip (it has no engine and no weights): unzip it, then
+git clone https://github.com/phase-rs/phase engine/phase
+git -C engine/phase checkout 61e85507a92d206592ecac787e1c74cc824377f9
+
+# 2. Engine, bindings and tests (details under Setup)
+scripts/build_engine.sh
+python -m venv .venv && source .venv/Scripts/activate
+pip install -r requirements.txt
+pip install torch --index-url https://download.pytorch.org/whl/cu128     # or .../whl/cpu
+cd bindings && maturin develop --profile server-release && cd ..
+pytest tests                                                             # 44 tests
+
+# 3. Weights (not in the zip): put the files of checkpoints/multi5/ from the GitHub repo into checkpoints/multi5/
+python scripts/run_snapshot.py restore        # unpacks them into runs/multi5/rl_vectors/
+
+# 4. Browser client, then play
+npm i -g pnpm@9.15.9 && scripts/setup_ui.sh
+scripts/play_scry.sh                          # http://localhost:5173, Play vs AI, Standard, pick both decks
+```
+
+**Weights.** `checkpoints/multi5/` in the [GitHub repository](https://github.com/jeremymfreeman/mtg-rl/tree/main/checkpoints/multi5)
+(27 MB, gzipped): `latest.pt.gz` is the final model (iteration 979), `iter_0000.pt.gz` the imitation model from
+before any reinforcement learning, `iter_0522.pt.gz` the best checkpoint on the held-out decks, and
+`optimizer.pt.gz` with `state.json` continue the training run. The imitation data (1.4 GB) is not kept anywhere:
+`scripts/gen_imitation.py` regenerates it from seeds.
+
+Without the browser client, steps 1-3 are enough to run everything else from the command line:
+
+```bash
+python scripts/watch_game.py                  # one game of Scry against Hard, with each decision's P(win)
+python scripts/evaluate.py --agent net --checkpoint runs/multi5/rl_vectors/latest.pt --opponents Easy \
+    --decks "Izzet Spellementals" --games 50 --out runs/quick_eval.json
+```
 
 ## Layout
 
@@ -149,7 +195,10 @@ scripts/play_scry.sh --checkpoint runs/multi5/rl_vectors/iter_0520.pt
 This opens the same interface at http://localhost:5173 with Scry in the AI seat. Start a match under Play vs AI
 (pick Standard and both decks; the difficulty doesn't matter). A panel over the game log shows, for each of
 Scry's decisions, its chance to win, the options it weighed with their probabilities, and the earlier
-decisions of the game. Its controls:
+decisions of the game. Under the options is a **before training** line: the same decision asked of the
+imitation model from before any reinforcement learning (`--before`, `iter_0000.pt` by default; `--before none`
+leaves it out), with the move it would have made, its own estimate of the chance to win, and a count of how
+many of the game's moves training changed. The grey line in the chart is that model's estimate. Its controls:
 - **Opponent:** Scry or the built-in AI.
 - **Think:** Instant (the network alone, ~50 ms a decision) or 3 s / 8 s of search on decisions the network is
   less than 60% sure of; the panel then also shows how many simulated games went through each option.
@@ -338,17 +387,46 @@ launcher with 14 workers under it.
 | 14 worker processes, each with a subset card database | Simulation is CPU-bound. The full card database is ~1 GB per process and ran Windows out of commit space; the subset is ~50 MB and plays identically (tested). |
 | Per-game timeouts and width-bounded batches | ~0.4% of games panic or hang inside the engine; the pool kills and replaces those workers. Some decisions have 300+ actions; splitting batches by width cut a training step from 1,070 ms to 78 ms. |
 
-## Results so far
+## Results
 
-Full tables are in [HISTORY.md](HISTORY.md).
-- **Mono-Green mirror, single deck.** Imitation followed by 15 PPO iterations (~3,400 games) took Scry from 59%
-  to 72% vs Easy and from 49% to 67% vs Hard.
-  - The value head ranks positions well but is overconfident. Platt scaling cuts the Brier score from 0.209 to
-    0.151 (base rate 0.189).
-- **Decks never trained on.** Imitation on 5 decks with card vectors wins 31% on Mono-Green, vs 14% with card
-  names only and 5% for random play.
-  - Multi-deck PPO lifted the training win rate from 39% to 54%, then plateaued. That led to the TD(λ) value
-    fix; a 12-hour run with it is in progress.
+Full tables are in [HISTORY.md](HISTORY.md). The multi-deck run is 979 PPO iterations: 224,065 training games
+and 16.1 million decisions, about 900 CPU-hours of games on one desktop.
+
+**Before and after reinforcement learning, on the same deals.** Iteration 0 (imitation only) against iteration
+979, 200 deals per deck against Easy, greedy, same seeds and seats (`scripts/compare_paired.py`; games in
+`results/final_2026-12-09/` and `results/search_2026-11-18/`):
+
+| Deck | Before RL | After RL | Difference (95% CI) |
+|---|---|---|---|
+| Starter: Red Deck Wins | 13.0% | 69.0% | +56.0 (+48.8 to +63.2) |
+| Azorius Control (held out) | 43.2% | 88.0% | +44.8 (+36.4 to +53.2) |
+| Pauper: Elves | 34.0% | 77.5% | +43.5 (+35.8 to +51.2) |
+| Starter: Green Stompy | 11.5% | 52.0% | +40.5 (+33.1 to +47.9) |
+| Pauper: White Aggro | 50.5% | 83.0% | +32.5 (+24.5 to +40.5) |
+| Izzet Spellementals | 38.5% | 66.0% | +27.5 (+19.8 to +35.2) |
+| Starter: Azorius Flyers | 25.0% | 51.0% | +26.0 (+19.0 to +33.0) |
+| Starter: White Weenie | 38.5% | 56.5% | +18.0 (+10.3 to +25.7) |
+| Mono-Green Landfall (held out) | 32.5% | 47.0% | +14.5 (+6.6 to +22.4) |
+| Boros Dragons | 50.8% | 62.3% | +11.5 (+2.1 to +20.9) |
+| **All ten, pooled (1,983 pairs)** | **33.6%** | **65.2%** | **+31.5 (+29.0 to +34.1)** |
+
+- **Baselines, Mono-Green mirror against Easy:** random legal moves 7%, Monte Carlo search with no learning 50%
+  (30 games), imitation 59%, imitation + 15 PPO iterations 72% (49% to 67% against Hard).
+- **Decks never trained on.** Before any RL, imitation on 5 decks with card vectors wins 31% on Mono-Green
+  Landfall, against 14% with card names only and 5% for random play. After RL, Azorius Control (held out) went
+  from 54.5% to 82.7% against Hard on the same 300 deals (iteration 522, +27.8, CI +20.5 to +35.0).
+- **Search on top of the network:** about +9 points against Easy over three decks (1,400 pairs, iteration 522)
+  at 1.5-2 minutes a turn; at a quarter of that time the gain is inside the noise.
+- **The curriculum:** 11 of the 27 decks reached 70% against Hard. Review games against Hard on the decks not
+  in focus went from 31% (iterations 361-380) to 57% (956-979) and were still rising when the run stopped.
+- **The value head** ranks positions well but is overconfident; Platt scaling cuts the Brier score from 0.209
+  to 0.151 (base rate 0.189).
+- **Where it fails:** a person beats it; its win estimates run high against people (it has only played the
+  built-in AI); creature decks are near 50%; decks that leave the curriculum's focus are partly forgotten
+  (Izzet Spellementals 58% to 49% between iterations 433 and 522).
+- **What didn't work:** random deck pairings (no learning), a value trained on the final result (memorized),
+  all decks at once (too few games each), imitating the built-in AI's attacks and blocks (-15 points on White
+  Weenie), a network 8-12 times bigger (no better), and Hard as the opponent inside search (too slow).
 
 ## Commits
 

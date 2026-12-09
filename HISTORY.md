@@ -1047,3 +1047,57 @@ local server for the AI seat's moves.
   to trust. Instant is the default.
 - Not tried in the browser: blocks and multi-creature attacks (built declarations go through in Python),
   a best-of-three's sideboarding, decks with cards outside the card-vector table.
+
+## 2026-12-09: before and after RL on ten decks, and a "before training" line in the demo
+
+No training since 11-18; the run is still at iteration 979. This is the final submission's evidence and demo.
+
+**Iteration 0 against iteration 979, the same deals.** The imitation model from before any RL (`iter_0000.pt`,
+attacks and blocks from the engine's list, as it played then) on the ten decks and 200 deals per deck that
+iteration 979 played on 11-18 (against Easy, greedy, seed 50,000,000 + i, seat i % 2). 12 workers, about 20
+minutes. Its games are in `results/final_2026-12-09/0_engine.jsonl`; iteration 979's are the `built` rows of
+`results/search_2026-11-18/875_engine_vs_979_built.jsonl`. `scripts/compare_paired.py` pairs the two files
+(`results/final_2026-12-09/0_vs_979.json`); run on the 875 and 979 rows it gives the 11-18 differences again.
+
+| Deck | Iteration 0 | Iteration 979 | Difference (95% CI) | Games turned into wins / losses |
+|---|---|---|---|---|
+| Starter: Red Deck Wins | 13.0% | 69.0% | +56.0 (+48.8 to +63.2) | 114 / 2 |
+| Azorius Control (held out) | 43.2% | 88.0% | +44.8 (+36.4 to +53.2) | 96 / 10 |
+| Pauper: Elves | 34.0% | 77.5% | +43.5 (+35.8 to +51.2) | 93 / 6 |
+| Starter: Green Stompy | 11.5% | 52.0% | +40.5 (+33.1 to +47.9) | 85 / 4 |
+| Pauper: White Aggro | 50.5% | 83.0% | +32.5 (+24.5 to +40.5) | 76 / 11 |
+| Izzet Spellementals | 38.5% | 66.0% | +27.5 (+19.8 to +35.2) | 66 / 11 |
+| Starter: Azorius Flyers | 25.0% | 51.0% | +26.0 (+19.0 to +33.0) | 58 / 6 |
+| Starter: White Weenie | 38.5% | 56.5% | +18.0 (+10.3 to +25.7) | 52 / 16 |
+| Mono-Green Landfall (held out) | 32.5% | 47.0% | +14.5 (+6.6 to +22.4) | 49 / 20 |
+| Boros Dragons | 50.8% | 62.3% | +11.5 (+2.1 to +20.9) | 54 / 32 |
+| All ten, pooled (1,983 pairs) | 33.6% | 65.2% | +31.5 (+29.0 to +34.1) | 743 / 118 |
+
+- Every deck is up outside its noise. Iteration 0 only imitated the built-in AI on five Standard decks, so most
+  of these decks were new to it; that is part of what the gain measures.
+- Seventeen pairs are missing because one of the two games failed in the engine.
+- The run's totals, from `metrics.jsonl`: 224,065 training games, 16.08 million decisions, 909 CPU-hours of
+  games and 119 hours of wall time over the 979 iterations.
+
+**The demo's "before training" line** (`mtgrl/live.py`, `scripts/play_server.py --before`, `ui/scry-bridge.js`).
+At each decision the server also asks an earlier checkpoint (the imitation model by default) and the panel
+shows the move it would have made, how sure it was, its own chance to win, a grey line for that estimate in
+the chart, and how many of the game's moves training changed. Options that read the same (copies of a card)
+are added together, as in the options list.
+
+**Checked.**
+- Twelve whole games through exported states in Python with the comparison on (Green Stompy, Izzet
+  Spellementals, Azorius Control and Red Deck Wins, three each, 119-339 decisions a game). Training changed
+  between 30% and 75% of the moves with more than one option.
+- Six decisions posted through the client's proxy (`localhost:5173/scry/act`) to the running server.
+- 44 tests.
+- **Not checked in the browser today**: the Chrome extension wasn't connected, so the new panel line has only
+  been seen as data, not on the page.
+
+**Seen.**
+- In the three Green Stompy games, 8 of 565 states couldn't be restored (`current-turn ZoneChanged record has
+  no ledger occurrence`, and `unknown variant Increase`): the engine's restore refuses some of its own
+  states. The other nine games had none. In the browser a decision like that goes to the built-in AI and the
+  panel says so.
+
+**Slides** for the final video: claude.ai/artifact/VnCczeVGrg2VoGXbWs8HKN (18 slides, the script in the notes).
