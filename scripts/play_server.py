@@ -31,6 +31,9 @@ from mtgrl.live import LiveAgent  # noqa: E402
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--checkpoint", default="runs/multi5/rl_vectors/latest.pt")
+    ap.add_argument("--before", default="runs/multi5/rl_vectors/iter_0000.pt",
+                    help="an earlier checkpoint asked the same decisions, for the panel's \"before training\" "
+                         "line (the imitation model by default; 'none' to leave it out)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--gate", type=float, default=0.6,
                     help="with search on, a decision the network is at least this sure of isn't searched")
@@ -39,7 +42,8 @@ def main() -> None:
 
     print("loading the card database and Scry...", flush=True)
     load_db()
-    agent = LiveAgent(ROOT / args.checkpoint, gate=args.gate)
+    before = None if args.before.lower() == "none" or not (ROOT / args.before).exists() else ROOT / args.before
+    agent = LiveAgent(ROOT / args.checkpoint, gate=args.gate, before=before)
     log_path = ROOT / "runs" / "play" / f"{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     served = {"decisions": 0}

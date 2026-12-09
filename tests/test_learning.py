@@ -487,6 +487,7 @@ def test_live_agent_plays_a_game_from_exported_states():
     from mtgrl.live import LiveAgent
 
     agent = LiveAgent(model=Scry(ModelConfig(card_features="hash")))
+    agent.before = Scry(ModelConfig(card_features="hash")).eval()  # another checkpoint asked the same decisions
     game, seat, decisions, built = mirror_game(5), 1, 0, 0
     assert agent.decide(game.state_json(), 1 - game.acting_player())["status"] == "wait"
     while not game.is_terminal() and game.turn() <= 12:
@@ -506,6 +507,9 @@ def test_live_agent_plays_a_game_from_exported_states():
             assert sum(o["chosen"] for o in options) == 1 and all(o["label"] for o in options)
             assert sum(o["p"] for o in options) <= 1.001
             built += bool(thinking["steps"])
+            before = thinking["before"]
+            assert before["label"] and 0.0 <= before["p_chosen"] <= before["p"] <= 1.001
+            assert before["same"] == (before["label"] == next(o["label"] for o in options if o["chosen"]))
         game.apply_json(json.dumps(reply["action"]))  # the move is legal in the game it was chosen for
         decisions += 1
     assert decisions > 20

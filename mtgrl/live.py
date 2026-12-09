@@ -153,13 +153,19 @@ class LiveAgent:
     """Scry, for a game run elsewhere. One instance follows one game at a time: like the training loop it
     remembers, within a priority window, which casts turned out to be dead ends."""
 
-    def __init__(self, checkpoint: str | Path | None = None, model=None, gate: float = 0.6, seed: int = 0):
+    def __init__(self, checkpoint: str | Path | None = None, model=None, gate: float = 0.6, seed: int = 0,
+                 before: str | Path | None = None):
         if model is None:
             model, ckpt = load(checkpoint)
             self.iteration = ckpt.get("iteration")
         else:
             self.iteration = None
         self.model = model.eval()
+        # An earlier checkpoint that is asked the same decisions, for the panel's "before training" line.
+        self.before, self.before_iteration = None, None
+        if before is not None:
+            earlier, ckpt = load(before)
+            self.before, self.before_iteration = earlier.eval(), ckpt.get("iteration")
         # Thinking time is given per request; the per-turn budget of SearchConfig isn't used here.
         self.searcher = Searcher(self.model, SearchConfig(gate=gate), random.Random(seed))
         self.state_at = None  # (turn, legal actions) of the last priority window
@@ -185,7 +191,7 @@ class LiveAgent:
                 probs, value = policy_value(self.model, decision, banned)
                 idx = int(np.argmax(probs))
             trace.append({"shown": shown, "probs": probs, "value": value, "idx": idx, "stats": stats,
-                          "adding": options is not None})
+                          "adding": options is not None, "decision": decision, "banned": set(banned)})
             return idx, Step(decision, idx, math.log(max(float(probs[idx]), 1e-12)), value, game.turn())
 
         act.builds_combat = True
@@ -261,7 +267,22 @@ class LiveAgent:
                                       "seconds": round(sum(s["seconds"] for s in searched), 2),
                                       "changed": any(not s["net_choice"] for s in searched),
                                       "value": round(float(searched[0]["value"]), 4)}
+            if self.before is not None:
+                thinking["before"] = self._before(trace[0], labels, stop)
         return {"status": "ok", "action": json.loads(final), "actor": actor, "thinking": thinking}
+
+    def _before(self, t: dict, labels: Labels, stop: str) -> dict:
+        """What the earlier checkpoint would do at the same decision: its first choice, how sure it is, its
+        P(win), and how likely it found the move Scry made."""
+        probs, value = policy_value(self.before, t["decision"], t["banned"])
+        by_label: dict[str, float] = {}  # copies of a card give options that read the same, as in `_options`
+        for i, p in enumerate(probs):
+            label = labels.option(t["shown"][i], t["adding"], stop)
+            by_label[label] = by_label.get(label, 0.0) + float(p)
+        label = max(by_label, key=by_label.get)
+        chosen = labels.option(t["shown"][t["idx"]], t["adding"], stop)
+        return {"iteration": self.before_iteration, "label": label, "p": round(by_label[label], 4),
+                "value": round(float(value), 4), "same": label == chosen, "p_chosen": round(by_label[chosen], 4)}
 
     @staticmethod
     def _accepted(game: Game, actions: list[str], idx: int, declaration: str | None) -> str | None:

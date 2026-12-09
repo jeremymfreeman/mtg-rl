@@ -18,6 +18,10 @@ const view = {
   current: null, // the last decision with more than one option
   value: null,
   values: [],
+  before: [], // the earlier checkpoint's chance to win at the same decisions
+  beforeIteration: null,
+  agreed: 0, // decisions where the earlier checkpoint's first choice was the move Scry made
+  compared: 0,
   past: [],
   turn: 0,
 };
@@ -96,12 +100,22 @@ function record(t) {
   if (t.turn < view.turn) {
     view.past = [];
     view.values = [];
+    view.before = [];
+    view.agreed = 0;
+    view.compared = 0;
     view.current = null;
   }
   view.turn = t.turn;
   view.value = t.value;
   view.values.push(t.value);
   if (view.values.length > 400) view.values.shift();
+  view.before.push(t.before?.value ?? view.before.at(-1) ?? null);
+  if (view.before.length > 400) view.before.shift();
+  if (t.before) {
+    view.beforeIteration = t.before.iteration;
+    view.compared += 1;
+    if (t.before.same) view.agreed += 1;
+  }
   if (!t.forced) {
     // The same choice again in the same turn (passing at each step, mostly) is one line with a count.
     const last = view.current;
@@ -168,6 +182,13 @@ const CSS = `
 #scry-panel .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px;
   border-top: 1px solid #2a303a; }
 #scry-panel .note { color: #f0b429; }
+#scry-panel .before { margin-top: 6px; padding: 5px 6px; border-radius: 5px; background: #1a1f28;
+  border-left: 3px solid #5b6472; color: #c5ccd6; }
+#scry-panel .before.differs { border-left-color: #f0b429; }
+#scry-panel .before b { color: #e8ebf0; font-weight: 600; }
+#scry-panel .before .tag { color: #f0b429; }
+#scry-panel .key { display: flex; gap: 10px; color: #98a2b0; font-size: 10px; }
+#scry-panel .key i { display: inline-block; width: 10px; height: 2px; vertical-align: middle; margin-right: 4px; }
 `;
 
 function el(tag, attrs = {}, ...children) {
@@ -233,17 +254,23 @@ function sparkline() {
     mid.setAttribute(k, v);
   }
   svg.append(mid);
-  const values = view.values.slice(-120);
-  if (values.length > 1) {
+  const draw = (all, stroke, width) => {
+    const values = all.slice(-120);
+    const first = values.findIndex((v) => v != null);
+    if (first < 0 || values.length - first < 2) return;
     const line = document.createElementNS(NS, "polyline");
-    const points = values.map((v, i) => `${(100 * i) / (values.length - 1)},${(32 * (1 - v) + 1).toFixed(1)}`);
+    const points = values
+      .map((v, i) => (i < first ? null : `${(100 * i) / (values.length - 1)},${(32 * (1 - v) + 1).toFixed(1)}`))
+      .filter(Boolean);
     line.setAttribute("points", points.join(" "));
     line.setAttribute("fill", "none");
-    line.setAttribute("stroke", "#3ecf8e");
-    line.setAttribute("stroke-width", "1.5");
+    line.setAttribute("stroke", stroke);
+    line.setAttribute("stroke-width", width);
     line.setAttribute("vector-effect", "non-scaling-stroke");
     svg.append(line);
-  }
+  };
+  draw(view.before, "#8a93a3", "1");
+  draw(view.values, "#3ecf8e", "1.5");
   return svg;
 }
 
@@ -273,6 +300,23 @@ function decisionBlock(t) {
     block.append(el("div", { class: "title", text: "then" }), ...optionRows(step.options, searched));
   }
   if (t.steps?.length) block.append(el("div", { class: "muted", text: `Declared: ${t.final}` }));
+  if (t.before) {
+    const b = t.before;
+    const who = b.iteration ? `Iteration ${b.iteration}` : "Before training";
+    block.append(
+      el(
+        "div",
+        { class: `before${b.same ? "" : " differs"}`, title: "The same decision, asked of the model from before reinforcement learning" },
+        el("div", {}, el("span", { class: "muted", text: `${who}: ` }), el("b", { text: b.label }), el("span", { text: ` ${pct(b.p)}` })),
+        el(
+          "div",
+          {},
+          b.same ? el("span", { class: "muted", text: "same move" }) : el("span", { class: "tag", text: `different move (gave Scry's ${pct(b.p_chosen)})` }),
+          el("span", { class: "muted", text: ` · thought it would win ${pct(b.value)}` }),
+        ),
+      ),
+    );
+  }
   if (t.search) {
     const s = t.search;
     block.append(
@@ -322,6 +366,19 @@ function render() {
       sparkline(),
     ),
   );
+  if (view.compared) {
+    const who = view.beforeIteration ? `iteration ${view.beforeIteration}` : "before training";
+    body.append(
+      el(
+        "div",
+        { class: "key" },
+        el("span", {}, el("i", { style: "background:#3ecf8e" }), `iteration ${view.iteration ?? "now"}`),
+        el("span", {}, el("i", { style: "background:#8a93a3" }), who),
+        el("span", { class: "grow" }),
+        el("span", { text: `${view.compared - view.agreed} of ${view.compared} moves changed by training` }),
+      ),
+    );
+  }
   if (view.status === "thinking") body.append(el("div", { class: "muted", text: "Thinking…" }));
   if (view.note) body.append(el("div", { class: "note", text: view.note }));
   if (view.current) body.append(decisionBlock(view.current));
