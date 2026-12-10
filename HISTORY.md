@@ -1105,4 +1105,20 @@ too). The proxy is now `^/scry/`.
   states. The other nine games had none. In the browser a decision like that goes to the built-in AI and the
   panel says so.
 
-**Slides** for the final video: claude.ai/artifact/VnCczeVGrg2VoGXbWs8HKN (18 slides, the script in the notes).
+**Slides** for the final video: claude.ai/artifact/VnCczeVGrg2VoGXbWs8HKN (the script in the notes). First 18
+slides; cut the same evening to 15 for a talk of about 12 minutes (the combat-fix, evaluation-method and
+unseen-deck slides came out, and their main points moved into the demo, the baselines slide and the ten-deck
+slide). The first script's time stamps assumed about 230 words a minute; the 15-slide one is 1,353 spoken
+words at 155 a minute plus a 3:15 demo. A PDF of the slides and the script are in `presentation/`.
+
+**Five recorded games against Hard** for the replay viewer (`scripts/watch_game.py --seed 7` to `11`, Izzet
+Spellementals mirror, Scry in seat 0, best move): Scry won seeds 9 and 11 (turns 18 and 17) and lost 7, 8 and
+10 (turns 18, 13, 13). Each replay reproduced its game.
+
+**The repository is public** from this date, so the README's weights link works for anyone. What a fresh clone
+has: the code, the engine pin, the card vectors, the result files, and `checkpoints/multi5/` (iteration 979
+with its optimizer and curriculum state, plus iterations 0 and 522), which `scripts/run_snapshot.py restore`
+unpacks for the demo and for resuming training. What stays only on the training machine (`runs/`, gitignored):
+the checkpoints between those iterations (4.6 GB), the imitation games and models (1.9 GB) and the logs. The
+imitation data can be generated again with `scripts/gen_imitation.py` and `scripts/train_imitation.py`; the
+in-between checkpoints cannot, but every number quoted from them is in `results/`.

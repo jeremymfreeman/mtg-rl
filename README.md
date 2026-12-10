@@ -19,7 +19,7 @@ built-in AI and on how well calibrated its win percentages are.
   haven't reached 70% against Hard; a person still beats it.
 
 Current status is in [PROGRESS.md](PROGRESS.md). Every change, run and result, with dates, is in
-[HISTORY.md](HISTORY.md).
+[HISTORY.md](HISTORY.md). The final presentation's slides and spoken script are in [presentation/](presentation/).
 
 ## Quick start
 
@@ -87,6 +87,7 @@ data/             card_vectors.npz (committed)
 results/          plots and the result numbers quoted in the docs (committed)
 runs/             checkpoints, logs, imitation data (gitignored)
 checkpoints/      the multi-deck run's latest state, gzipped, to continue it on another machine (committed)
+presentation/     the final presentation: slides (PDF) and the spoken script
 tests/            pytest: bindings, env, encoder, model, PPO, card vectors
 ```
 
